@@ -70,11 +70,12 @@ export {
     polymatrixOccupied,
     polymatrixLattice,
     resolvePolymatrixLegendLattice,
+    isPolymatrixHoneycombConnected,
+    hexNeighborAt,
     type PolyLattice,
 } from "./common/polymatrix.js";
 export { isBoardStyleOnlyInline, usesInlineGlyphRender } from "./common/inlineGlyphBoard.js";
 export {
-    matrixHexRotate60,
     polyformToHexLintels,
     polyformToBoardPieces,
     type PolyformBoardIsoPiece,

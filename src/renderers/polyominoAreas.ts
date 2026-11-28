@@ -21,6 +21,13 @@ function boardLattice(renderer: RendererBase): "square" | "hex" {
     return polymatrixLattice(renderer.json.board.style);
 }
 
+function polyominoAreaLattice(area: AreaPolyomino, renderer: RendererBase): "square" | "hex" {
+    if (area.lattice === "hex" || area.lattice === "square") {
+        return area.lattice;
+    }
+    return boardLattice(renderer);
+}
+
 /** Match polyomino hand scale; polymatrix icons are authored at board `cellsize`. */
 const POLYOMINO_HAND_SCALE = 0.75;
 
@@ -36,7 +43,7 @@ export function renderPolyominoAreas(
     if (areas.length === 0) {
         return { newY: undefined, width: undefined };
     }
-    const lattice = boardLattice(this);
+    const stashLattice = boardLattice(this);
     const boardBottom = box.y2 + (opts?.boardBottomExtra ?? this.cellsize);
     let placeY = boardBottom + this.cellsize * 0.33;
 
@@ -88,7 +95,7 @@ export function renderPolyominoAreas(
                 const cy = titleBand + row * rowHeight + rowHeight / 2;
                 const legendEntry = this.json.legend?.[p];
                 const hexMatrix =
-                    lattice === "hex" &&
+                    stashLattice === "hex" &&
                     legendEntry !== undefined &&
                     Array.isArray(legendEntry) &&
                     legendEntry.length > 0 &&
@@ -133,6 +140,12 @@ export function renderPolyominoAreas(
             nested.move(box.x, placeY);
             placeY += areaHeight + 2 + this.cellsize * 0.5;
         } else {
+            const polyArea = area;
+            const lattice = polyominoAreaLattice(polyArea, this);
+            const prevIconLayout = this.polymatrixHexIconLayout;
+            if (lattice === "hex") {
+                this.polymatrixHexIconLayout = "honeycomb";
+            }
             const iconOrder =
                 lattice === "hex" ? (["ccw", "cw", "cancel"] as const) : (["ccw", "cw", "flipx", "flipy", "cancel"] as const);
             const numRows = 5;
@@ -208,6 +221,7 @@ export function renderPolyominoAreas(
             nested.width(Math.max(areaWidth, polyLabelWidth));
             nested.move(box.x, placeY);
             placeY += areaHeight + 2 + this.cellsize * 0.33;
+            this.polymatrixHexIconLayout = prevIconLayout;
         }
     }
     return { newY: undefined, width: undefined };

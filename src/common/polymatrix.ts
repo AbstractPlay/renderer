@@ -207,6 +207,31 @@ export function polymatrixExteriorStrokeWidth(
     return baseStrokeWidth * (span / denom);
 }
 
+/** True when every occupied cell shares an odd-r edge with another occupied cell (honeycomb polymatrix icons). */
+export function isPolymatrixHoneycombConnected(matrix: Polymatrix): boolean {
+    const occ = polymatrixOccupiedSet(matrix);
+    if (occ.size <= 1) {
+        return true;
+    }
+    for (const key of occ) {
+        const [xs, ys] = key.split(",");
+        const col = Number(xs);
+        const row = Number(ys);
+        let adjacent = false;
+        for (let dir = 0; dir < 6; dir++) {
+            const nb = hexNeighborAt(col, row, dir);
+            if (occ.has(`${nb.col},${nb.row}`)) {
+                adjacent = true;
+                break;
+            }
+        }
+        if (!adjacent) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function polymatrixOccupiedSet(matrix: Polymatrix): Set<string> {
     const set = new Set<string>();
     for (let y = 0; y < matrix.length; y++) {

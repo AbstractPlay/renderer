@@ -1942,6 +1942,10 @@ export interface AreaPolyomino {
   label: RenderLabel;
   matrix: Polymatrix;
   /**
+   * Polyomino manipulation lattice for this area. `square` — 90° steps and flips; `hex` — 60° steps only (no flip). When omitted, inferred from `board.style`.
+   */
+  lattice?: "square" | "hex";
+  /**
    * Optional. A colour you want to shade the background with. Helpful when dealing with borderless pieces or weird colours.
    */
   background?: Colourfuncs | Colourstrings;

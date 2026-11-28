@@ -385,6 +385,8 @@ export abstract class RendererBase {
     public rootSvg?: Svg;
     /** Main-board polygon grid from the last top-level `dispatchBoardRender` call. */
     protected mainBoardPolys?: Poly[][];
+    /** Honeycomb for staging/legend polymatrix icons; hex-of-hex for board-decomposed lintels only. */
+    protected polymatrixHexIconLayout: "honeycomb" | "hex-of-hex" = "hex-of-hex";
     /** Don't rebuild the same glyphs */
     private readonly glyphCache = new Map<string, SVGSymbol>();
 
@@ -1437,6 +1439,11 @@ export abstract class RendererBase {
             // we want them to be proportional, so load them *all* to determine max height and width
             let maxWidth = 0; let maxHeight = 0;
 
+            const legendHexIcon = this.polymatrixLegendLattice() === "hex";
+            const prevHexIconLayout = this.polymatrixHexIconLayout;
+            if (legendHexIcon) {
+                this.polymatrixHexIconLayout = "honeycomb";
+            }
             for (const key in this.json.legend) {
                 if (Array.isArray(this.json.legend[key]) && Array.isArray((this.json.legend[key] as unknown[])[0])) {
                     const matrix = this.json.legend[key] as Polymatrix;
@@ -1469,6 +1476,7 @@ export abstract class RendererBase {
                     }
                 }
             }
+            this.polymatrixHexIconLayout = prevHexIconLayout;
 
             if (fontStyleRules.length > 0) {
                 this.rootSvg.defs().element("style").words(fontStyleRules.join("\n"));
@@ -5700,6 +5708,18 @@ export abstract class RendererBase {
         return resolvePolymatrixLegendLattice(this.json);
     }
 
+    /** Polymatrix icon draw path: honeycomb when staging/legend; board style when isometric lintels. */
+    protected resolvePolyhexIconStyle(): string {
+        if (this.polymatrixHexIconLayout === "honeycomb") {
+            return "hex-odd-p";
+        }
+        const board = this.json?.board;
+        if (board !== null && board !== undefined && "style" in board && board.style !== undefined) {
+            return board.style;
+        }
+        return "hex-of-hex";
+    }
+
     protected polymatrixPixelSize(matrix: Polymatrix): { width: number; height: number } {
         if (this.polymatrixLegendLattice() === "hex") {
             return this.polymatrixHexPixelSize(matrix);
@@ -5718,11 +5738,7 @@ export abstract class RendererBase {
     }
 
     protected polyhexLayoutBox(matrix: Polymatrix): { minX: number; minY: number; width: number; height: number } {
-        const board = this.json?.board;
-        const style =
-            board !== null && board !== undefined && "style" in board && board.style !== undefined
-                ? board.style
-                : "hex-of-hex";
+        const style = this.resolvePolyhexIconStyle();
         if (style === "hex-of-hex") {
             return polyhexOfHexLayoutBox(matrix, this.cellsize);
         }
@@ -5853,10 +5869,7 @@ export abstract class RendererBase {
         ) {
             baseColour = this.resolveColour(board.strokeColour) as string;
         }
-        const style =
-            board !== null && board !== undefined && "style" in board && board.style !== undefined
-                ? board.style
-                : "hex-of-hex";
+        const style = this.resolvePolyhexIconStyle();
         const dim = this.cellsize;
         const layoutBox = this.polyhexLayoutBox(matrix);
         const { minX, minY } = layoutBox;

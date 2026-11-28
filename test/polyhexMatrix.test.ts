@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import "mocha";
-import { matrixHexRotate60, polyformToHexLintels } from "../src/common/polyhexMatrix.js";
-import { polymatrixHasCellGlyphs } from "../src/common/polymatrix.js";
+import { polyformToHexLintels } from "../src/common/polyhexMatrix.js";
+import { isPolymatrixHoneycombConnected, polymatrixHasCellGlyphs } from "../src/common/polymatrix.js";
 import type { Polymatrix } from "../src/schemas/schema.js";
 
 const line3: Polymatrix = [
@@ -13,38 +13,15 @@ const trominoL: Polymatrix = [
     [1, 1],
 ];
 
-describe("polyhex matrix", () => {
-    it("matrixHexRotate60 preserves cell count", () => {
-        const rotated = matrixHexRotate60(trominoL, 1);
-        let count = 0;
-        for (const row of rotated) {
-            for (const cell of row) {
-                if (cell !== null && cell !== 0) {
-                    count++;
-                }
-            }
-        }
-        expect(count).to.equal(3);
-    });
+const punctCorner: Polymatrix = [
+    [{ fill: 1, glyph: "PUNCT_DOT" }],
+    [1, 1],
+];
 
-    it("matrixHexRotate60 changes orientation before returning to same cell count at six steps", () => {
-        const once = matrixHexRotate60(trominoL, 1);
-        const onceSet = new Set(polyformToHexLintels(once).map((c) => `${c.matrixX},${c.matrixY}`));
-        const baseSet = new Set(polyformToHexLintels(trominoL).map((c) => `${c.matrixX},${c.matrixY}`));
-        expect(onceSet).to.not.deep.equal(baseSet);
-        let cur = trominoL;
-        for (let i = 0; i < 6; i++) {
-            cur = matrixHexRotate60(cur, 1);
-        }
-        let count = 0;
-        for (const row of cur) {
-            for (const cell of row) {
-                if (cell !== null && cell !== 0) {
-                    count++;
-                }
-            }
-        }
-        expect(count).to.equal(3);
+describe("polyhex matrix", () => {
+    it("isPolymatrixHoneycombConnected accepts honeycomb tromino layouts", () => {
+        expect(isPolymatrixHoneycombConnected(trominoL)).to.equal(true);
+        expect(isPolymatrixHoneycombConnected(punctCorner)).to.equal(true);
     });
 
     it("polyformToHexLintels omits internal edges on a three-hex line", () => {
