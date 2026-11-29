@@ -2,7 +2,7 @@ import { expect } from "chai";
 import "mocha";
 import { SVG, registerWindow, type Svg } from "@svgdotjs/svg.js";
 import { createSVGWindow } from "svgdom";
-import { isBoardStyleOnlyInline, render, renderLegendGlyph, type APRenderRep } from "../src/index.js";
+import { isBoardStyleOnlyInline, render, renderLegendGlyph, type APRenderRep, type PolymatrixHex } from "../src/index.js";
 
 const makeDraw = (): Svg => {
     const window = createSVGWindow();
@@ -11,9 +11,10 @@ const makeDraw = (): Svg => {
     return SVG(document.documentElement) as Svg;
 };
 
-const trominoL: NonNullable<APRenderRep["legend"]>["A3"] = [
-    [0, 1],
-    [1, 1],
+const trominoL: PolymatrixHex = [
+    [1, 0, 1],
+    [0, 1, 1],
+    [1, 1, 1],
 ];
 
 describe("inline polymatrix glyph (board: null)", () => {
@@ -23,10 +24,10 @@ describe("inline polymatrix glyph (board: null)", () => {
         expect(isBoardStyleOnlyInline({ style: "hex-even-f", minWidth: 3, maxWidth: 5 })).to.equal(false);
     });
 
-    it("defaults legend polymatrix to square cells", () => {
+    it("defaults legend square polymatrix to rects", () => {
         const json: APRenderRep = {
             board: null,
-            legend: { A3: trominoL },
+            legend: { A3: [[0, 1], [1, 1]] },
             pieces: "A3",
         };
         const draw = makeDraw();
@@ -37,24 +38,9 @@ describe("inline polymatrix glyph (board: null)", () => {
         expect(piece!.find("polygon").length).to.equal(0);
     });
 
-    it("uses hex-of-hex cells for style-only board", () => {
+    it("renders axial polymatrixHex on board null without style hint", () => {
         const json: APRenderRep = {
-            board: { style: "hex-of-hex" },
-            legend: { A3: trominoL },
-            pieces: "A3",
-        };
-        const draw = makeDraw();
-        render(json, { target: draw, staticAnimations: true });
-        const piece = draw.findOne("#A3");
-        expect(piece).to.not.equal(null);
-        expect(piece!.find("polygon").length).to.be.greaterThan(0);
-        expect(piece!.find("rect").length).to.equal(0);
-        expect(draw.findOne("#board")).to.equal(null);
-    });
-
-    it("uses honeycomb hex-even-f placement for style-only board (connected L)", () => {
-        const json: APRenderRep = {
-            board: { style: "hex-even-f" },
+            board: null,
             legend: { A3: trominoL },
             pieces: "A3",
         };
@@ -67,13 +53,21 @@ describe("inline polymatrix glyph (board: null)", () => {
         expect(draw.findOne("#board")).to.equal(null);
     });
 
-    it("renderLegendGlyph forwards style-only board", () => {
+    it("renderLegendGlyph renders axial polys on board null", () => {
         const svg = renderLegendGlyph(trominoL, {
-            board: { style: "hex-of-hex" },
             target: makeDraw(),
             staticAnimations: true,
         });
         expect(svg).to.include("polygon");
         expect(svg).to.not.include("<rect");
+    });
+
+    it("renderLegendGlyph forwards repOptions hex-poly-flat", () => {
+        const svg = renderLegendGlyph(trominoL, {
+            repOptions: ["hex-poly-flat"],
+            target: makeDraw(),
+            staticAnimations: true,
+        });
+        expect(svg).to.include("polygon");
     });
 });

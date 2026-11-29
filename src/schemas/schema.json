@@ -934,7 +934,7 @@
             ]
         },
         "polymatrixHexCell": {
-            "description": "Polymatrix cell with explicit fill and optional per-cell glyph overlay (hex lattice and decorated square polyforms).",
+            "description": "Cell description (`desc`) for polymatrix cells: explicit fill and optional per-cell glyph overlay.",
             "type": "object",
             "properties": {
                 "fill": {
@@ -950,7 +950,7 @@
             "additionalProperties": false
         },
         "polymatrix": {
-            "description": "Schema for the `matrix` part of a polyomino-related feature",
+            "description": "Square-lattice polymatrix: row/column matrix for polyomino staging and square-board overlays.",
             "type": "array",
             "items": {
                 "type": "array",
@@ -973,6 +973,41 @@
                         }
                     ]
                 }
+            }
+        },
+        "polymatrixHexCellTriple": {
+            "description": "One occupied hex in an axial polymatrix: `[q, r, desc]` (cube/axial coordinates; omit empty cells).",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": [
+                {
+                    "type": "integer",
+                    "description": "Axial q"
+                },
+                {
+                    "type": "integer",
+                    "description": "Axial r"
+                },
+                {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/colourResolvable"
+                        },
+                        {
+                            "$ref": "#/$defs/polymatrixHexCell"
+                        }
+                    ]
+                }
+            ],
+            "additionalItems": false
+        },
+        "polymatrixHex": {
+            "description": "Hex-lattice polymatrix: flat list of axial `[q, r, desc]` triples. Orientation is render-wide (`hex-poly-flat` option); default is pointy.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/polymatrixHexCellTriple"
             }
         },
         "polypiece": {
@@ -2070,7 +2105,15 @@
                     "$ref": "#/$defs/renderLabel"
                 },
                 "matrix": {
-                    "$ref": "#/$defs/polymatrix"
+                    "description": "Staging preview shape: square row/column matrix or axial hex triple list when `lattice` is `hex`.",
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/polymatrix"
+                        },
+                        {
+                            "$ref": "#/$defs/polymatrixHex"
+                        }
+                    ]
                 },
                 "lattice": {
                     "description": "Polyomino manipulation lattice for this area. `square` — 90° steps and flips; `hex` — 60° steps only (no flip). When omitted, inferred from `board.style`.",
@@ -4555,7 +4598,7 @@
             "default": "default"
         },
         "options": {
-            "description": "A list of flags to pass to the renderer. The `hide-labels` option hides all external row/column labels. The `hide-labels-half` option only applies to boards with double labelling (e.g., square boards), and it hides the labels on the top and right of the board. On `squares*` and `vertex` boards, `hide-labels-north`, `hide-labels-south`, `hide-labels-west`, and `hide-labels-east` hide labels on that board edge (grid north = row 0); `hide-labels-half` is equivalent to north plus east. `no-border` hides the very outside border of the square boards. The `hw-*` options are for Homeworlds. The option `clickable-edges` only applies to rect-of-hex and `squares*` boards and makes the individual edges clickable. The option `reverse-letters` reverses the order of the column or row displaying letters. The option `reverse-numbers` does the same for numerical labelling. The option `swap-labels` swaps the position of the letters and numbers on `squares*` and `vertex` boards; on `circular-wheel*` boards it replaces default letter labels around the circumference with numbers `1` through `n`. The option `no-piece-click` disables all click handling of pieces; instead only the board cells themselves detect the clicks.",
+            "description": "A list of flags to pass to the renderer. `hex-poly-flat` draws axial hex polymatrices with flat-top honeycomb geometry (default is pointy). The `hide-labels` option hides all external row/column labels. The `hide-labels-half` option only applies to boards with double labelling (e.g., square boards), and it hides the labels on the top and right of the board. On `squares*` and `vertex` boards, `hide-labels-north`, `hide-labels-south`, `hide-labels-west`, and `hide-labels-east` hide labels on that board edge (grid north = row 0); `hide-labels-half` is equivalent to north plus east. `no-border` hides the very outside border of the square boards. The `hw-*` options are for Homeworlds. The option `clickable-edges` only applies to rect-of-hex and `squares*` boards and makes the individual edges clickable. The option `reverse-letters` reverses the order of the column or row displaying letters. The option `reverse-numbers` does the same for numerical labelling. The option `swap-labels` swaps the position of the letters and numbers on `squares*` and `vertex` boards; on `circular-wheel*` boards it replaces default letter labels around the circumference with numbers `1` through `n`. The option `no-piece-click` disables all click handling of pieces; instead only the board cells themselves detect the clicks.",
             "type": "array",
             "items": {
                 "enum": [
@@ -4577,7 +4620,8 @@
                     "no-piece-click",
                     "no-piece-shadow",
                     "no-iso-depth-shade",
-                    "no-iso-cell-footprint"
+                    "no-iso-cell-footprint",
+                    "hex-poly-flat"
                 ]
             }
         },
@@ -4610,6 +4654,9 @@
                     },
                     {
                         "$ref": "#/$defs/polymatrix"
+                    },
+                    {
+                        "$ref": "#/$defs/polymatrixHex"
                     },
                     {
                         "$ref": "#/$defs/isoPiece"

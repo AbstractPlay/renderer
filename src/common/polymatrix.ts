@@ -1,12 +1,12 @@
-import { Orientation, type HexOffset } from "honeycomb-grid";
 import type {
     APRenderRep,
-    BoardStyles,
     Glyph,
     Polymatrix,
+    PolymatrixHex,
     PolymatrixHexCell,
     PolymatrixCellGlyph,
 } from "../schemas/schema.js";
+import { isPolymatrixHex, polymatrixHexHasCellGlyphs } from "./polymatrixHex.js";
 
 export type PolymatrixLegendLatticeInput = Pick<APRenderRep, "board">;
 
@@ -24,7 +24,10 @@ export function isPolymatrixHexCell(val: unknown): val is PolymatrixHexCell {
 }
 
 /** True when any occupied cell declares a per-cell overlay (PUNCT-style decorations, etc.). */
-export function polymatrixHasCellGlyphs(matrix: Polymatrix): boolean {
+export function polymatrixHasCellGlyphs(matrix: Polymatrix | PolymatrixHex): boolean {
+    if (isPolymatrixHex(matrix)) {
+        return polymatrixHexHasCellGlyphs(matrix);
+    }
     for (const row of matrix) {
         if (row === undefined) {
             continue;
@@ -118,21 +121,6 @@ export function polymatrixLattice(style: string | undefined): PolyLattice {
     return "square";
 }
 
-export function hexOffsetParams(style: BoardStyles | string | undefined): {
-    orientation: Orientation;
-    offset: HexOffset;
-} {
-    let orientation = Orientation.POINTY;
-    if (style !== undefined && style.endsWith("f")) {
-        orientation = Orientation.FLAT;
-    }
-    let offset: HexOffset = -1;
-    if (style !== undefined && style.includes("-even")) {
-        offset = 1;
-    }
-    return { orientation, offset };
-}
-
 export interface PolymatrixOccupied {
     x: number;
     y: number;
@@ -156,114 +144,3 @@ export function polymatrixOccupied(matrix: Polymatrix, legend: Legend | undefine
     return out;
 }
 
-/** Odd-r offset neighbour deltas (col, row). Index 0..5 matches pointy `HEX_EDGE_ORDER.p`. */
-const ODD_R_DELTA: readonly [readonly [number, number][], readonly [number, number][]] = [
-    [
-        [1, 0],
-        [0, -1],
-        [-1, -1],
-        [-1, 0],
-        [-1, 1],
-        [0, 1],
-    ],
-    [
-        [1, 0],
-        [1, -1],
-        [0, -1],
-        [-1, 0],
-        [0, 1],
-        [1, 1],
-    ],
-] as const;
-
-export function hexNeighborAt(
-    col: number,
-    row: number,
-    dir: number,
-): { col: number; row: number } {
-    const parity = row & 1;
-    const delta = ODD_R_DELTA[parity]![dir]!;
-    return { col: col + delta[0], row: row + delta[1] };
-}
-
-/**
- * Exterior outline width for hex polymatrix icons. Honeycomb rect-of-hex layouts span
- * more user units per matrix cell than hex-of-hex icon slots, so a fixed stroke of `1`
- * scales thinner once the shared legend viewBox is normalized.
- */
-export function polymatrixExteriorStrokeWidth(
-    matrix: Polymatrix,
-    layoutBox: { width: number; height: number },
-    cellsize: number,
-    baseStrokeWidth: number,
-): number {
-    const gridW = Math.max(matrix[0]?.length ?? 1, 1);
-    const gridH = Math.max(matrix.length, 1);
-    const span = Math.max(layoutBox.width, layoutBox.height);
-    const denom = cellsize * Math.max(gridW, gridH);
-    if (denom <= 0) {
-        return baseStrokeWidth;
-    }
-    return baseStrokeWidth * (span / denom);
-}
-
-/** True when every occupied cell shares an odd-r edge with another occupied cell (honeycomb polymatrix icons). */
-export function isPolymatrixHoneycombConnected(matrix: Polymatrix): boolean {
-    const occ = polymatrixOccupiedSet(matrix);
-    if (occ.size <= 1) {
-        return true;
-    }
-    for (const key of occ) {
-        const [xs, ys] = key.split(",");
-        const col = Number(xs);
-        const row = Number(ys);
-        let adjacent = false;
-        for (let dir = 0; dir < 6; dir++) {
-            const nb = hexNeighborAt(col, row, dir);
-            if (occ.has(`${nb.col},${nb.row}`)) {
-                adjacent = true;
-                break;
-            }
-        }
-        if (!adjacent) {
-            return false;
-        }
-    }
-    return true;
-}
-
-export function polymatrixOccupiedSet(matrix: Polymatrix): Set<string> {
-    const set = new Set<string>();
-    for (let y = 0; y < matrix.length; y++) {
-        const row = matrix[y];
-        if (row === undefined) {
-            continue;
-        }
-        for (let x = 0; x < row.length; x++) {
-            if (!isPolymatrixCellEmpty(row[x])) {
-                set.add(`${x},${y}`);
-            }
-        }
-    }
-    return set;
-}
-
-/** Compass edge between matrix cells for odd-r pointy (omit on internal edges). */
-export const POINTY_HEX_EDGE_ORDER = ["NE", "E", "SE", "SW", "W", "NW"] as const;
-export type PointyHexEdge = (typeof POINTY_HEX_EDGE_ORDER)[number];
-
-export function internalHexEdgesForCell(
-    matrix: Polymatrix,
-    col: number,
-    row: number,
-): PointyHexEdge[] {
-    const occupied = polymatrixOccupiedSet(matrix);
-    const omitted: PointyHexEdge[] = [];
-    for (let dir = 0; dir < 6; dir++) {
-        const nb = hexNeighborAt(col, row, dir);
-        if (occupied.has(`${nb.col},${nb.row}`)) {
-            omitted.push(POINTY_HEX_EDGE_ORDER[dir]!);
-        }
-    }
-    return omitted;
-}

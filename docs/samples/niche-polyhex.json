@@ -25,25 +25,28 @@
       },
       "scale": 0.3
     },
-    "A1": [[1]],
-    "A2": [[1, 1]],
-    "A3": [[0, 1], [1, 1]],
-    "A4": [[0, 1, 0], [1, 1, 1], [0, 1, 0]],
-    "B1": [[2]],
-    "B2": [[2, 2]],
-    "B3": [[0, 2], [2, 2]],
-    "B4": [[0, 2, 0], [2, 2, 2], [0, 2, 0]],
+    "A1": [[0, 0, 1]],
+    "A2": [[0, 0, 1], [1, 0, 1]],
+    "A3": [[1, 0, 1], [0, 1, 1], [1, 1, 1]],
+    "A4": [[1, 0, 1], [0, 1, 1], [1, 1, 1], [2, 1, 1], [0, 2, 1]],
+    "B1": [[0, 0, 2]],
+    "B2": [[0, 0, 2], [1, 0, 2]],
+    "B3": [[1, 0, 2], [0, 1, 2], [1, 1, 2]],
+    "B4": [[1, 0, 2], [0, 1, 2], [1, 1, 2], [2, 1, 2], [0, 2, 2]],
     "P3a": [
-      [0, { "fill": 1, "glyph": "PUNCT_DOT" }],
-      [{ "fill": 1, "glyph": "MINOR_DOT" }, { "fill": 1, "glyph": "MINOR_DOT" }]
+      [1, 0, { "fill": 1, "glyph": "PUNCT_DOT" }],
+      [0, 1, { "fill": 1, "glyph": "MINOR_DOT" }],
+      [1, 1, { "fill": 1, "glyph": "MINOR_DOT" }]
     ],
     "P3b": [
-      [0, { "fill": 1, "glyph": "MINOR_DOT" }],
-      [{ "fill": 1, "glyph": "MINOR_DOT" }, { "fill": 1, "glyph": "PUNCT_DOT" }]
+      [1, 0, { "fill": 1, "glyph": "MINOR_DOT" }],
+      [0, 1, { "fill": 1, "glyph": "MINOR_DOT" }],
+      [1, 1, { "fill": 1, "glyph": "PUNCT_DOT" }]
     ],
     "P3c": [
-      [0, { "fill": 1, "glyph": "MINOR_DOT" }],
-      [{ "fill": 1, "glyph": "PUNCT_DOT" }, { "fill": 1, "glyph": "MINOR_DOT" }]
+      [1, 0, { "fill": 1, "glyph": "MINOR_DOT" }],
+      [0, 1, { "fill": 1, "glyph": "PUNCT_DOT" }],
+      [1, 1, { "fill": 1, "glyph": "MINOR_DOT" }]
     ],
     "BL": {
       "piece": "lintelp_E",
@@ -92,8 +95,9 @@
       "label": "Staging",
       "lattice": "hex",
       "matrix": [
-        [0, { "fill": 1, "glyph": "MINOR_DOT" }],
-        [{ "fill": 1, "glyph": "MINOR_DOT" }, { "fill": 1, "glyph": "PUNCT_DOT" }]
+        [1, 0, { "fill": 1, "glyph": "MINOR_DOT" }],
+        [0, 1, { "fill": 1, "glyph": "MINOR_DOT" }],
+        [1, 1, { "fill": 1, "glyph": "PUNCT_DOT" }]
       ]
     },
     {

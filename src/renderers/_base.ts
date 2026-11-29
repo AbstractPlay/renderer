@@ -1,8 +1,7 @@
 import { Element as SVGElement, G as SVGG, Rect as SVGRect, Circle as SVGCircle, Polygon as SVGPolygon, Path as SVGPath, StrokeData, Svg, Symbol as SVGSymbol, FillData, Gradient as SVGGradient, Box as SVGBox, Text as SVGText } from "@svgdotjs/svg.js";
-import { Grid, defineHex, rectangle } from "honeycomb-grid";
-import type { Hex } from "honeycomb-grid";
+import type { Grid, Hex } from "honeycomb-grid";
 import { GridPoints, IPoint, type Poly, IPolyPolygon, resolveSquareBoardPoint, type SquarePoint, isTileCornerPoint, expandSquareGrid } from "../grids/index.js";
-import { AnnotationBasic, AnnotationSowing, APRenderRep, AreaButtonBar, AreaCompassRose, AreaKey, AreaPieces, AreaReserves, AreaScrollBar, AreaTrack, AreaVolcanoStash, BoardReference, ButtonBarButton, Colourfuncs, ColourResolvable, Glyph, Gradient, MarkerFence, MarkerFences, PatternName, type Polymatrix } from "../schemas/schema.js";
+import { AnnotationBasic, AnnotationSowing, APRenderRep, AreaButtonBar, AreaCompassRose, AreaKey, AreaPieces, AreaReserves, AreaScrollBar, AreaTrack, AreaVolcanoStash, BoardReference, ButtonBarButton, Colourfuncs, ColourResolvable, Glyph, Gradient, MarkerFence, MarkerFences, PatternName, type Polymatrix, type PolymatrixHex } from "../schemas/schema.js";
 import {
     buildLocalStashRows,
     LOCAL_STASH_PIECE_BASE_Y_FRAC,
@@ -24,26 +23,23 @@ import { dominoClickPayload, composeDominoTile, buildPiecesAreaRows, isDominoTil
 import { glyph2uid, x2uid } from "../common/glyph2uid.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
 import {
-    hexOffsetParams,
-    hexNeighborAt,
     isPolymatrixCellEmpty,
-    polymatrixExteriorStrokeWidth,
-    polymatrixOccupied,
     resolvePolymatrixLegendLattice,
     resolvePolymatrixCell,
     type PolyLattice,
 } from "../common/polymatrix.js";
 import {
-    polyhexOfHexCenterGrid,
-    polymatrixCellExteriorEdgeIndices,
-    polymatrixExteriorSegmentsFromPolygons,
-    polyhexOfHexCellPolygon,
-    polyhexOfHexExteriorEdges,
-    polyhexOfHexExteriorSegments,
-    chainExteriorSegmentsToPathD,
-    POLYHEX_ICON_STROKE_PAD,
-    polyhexOfHexLayoutBox,
-} from "../common/polyhexGeometry.js";
+    isPolymatrixHex,
+    isPolymatrixSquare,
+    polymatrixHexCellGeometries,
+    polymatrixHexChainedExteriorPaths,
+    polymatrixHexExteriorStrokeWidth,
+    polymatrixHexLayoutBox,
+    polymatrixHexOccupied,
+    renderUsesFlatHexPolys,
+    type PolymatrixMatrix,
+} from "../common/polymatrixHex.js";
+import { polymatrixCellExteriorEdgeIndices } from "../common/polyhexGeometry.js";
 import {
     applyFillSlotFillChannelOpacity,
     applySlotDefaults,
@@ -385,8 +381,6 @@ export abstract class RendererBase {
     public rootSvg?: Svg;
     /** Main-board polygon grid from the last top-level `dispatchBoardRender` call. */
     protected mainBoardPolys?: Poly[][];
-    /** Honeycomb for staging/legend polymatrix icons; hex-of-hex for board-decomposed lintels only. */
-    protected polymatrixHexIconLayout: "honeycomb" | "hex-of-hex" = "hex-of-hex";
     /** Don't rebuild the same glyphs */
     private readonly glyphCache = new Map<string, SVGSymbol>();
 
@@ -1439,15 +1433,10 @@ export abstract class RendererBase {
             // we want them to be proportional, so load them *all* to determine max height and width
             let maxWidth = 0; let maxHeight = 0;
 
-            const legendHexIcon = this.polymatrixLegendLattice() === "hex";
-            const prevHexIconLayout = this.polymatrixHexIconLayout;
-            if (legendHexIcon) {
-                this.polymatrixHexIconLayout = "honeycomb";
-            }
             for (const key in this.json.legend) {
-                if (Array.isArray(this.json.legend[key]) && Array.isArray((this.json.legend[key] as unknown[])[0])) {
-                    const matrix = this.json.legend[key] as Polymatrix;
-                    const px = this.polymatrixPixelSize(matrix);
+                const entry = this.json.legend[key];
+                if (this.isLegendPolymatrixEntry(entry)) {
+                    const px = this.polymatrixPixelSize(entry);
                     maxWidth = Math.max(maxWidth, px.width);
                     maxHeight = Math.max(maxHeight, px.height);
                 }
@@ -1455,8 +1444,9 @@ export abstract class RendererBase {
             // now build them properly, adjusting the viewbox so they're proportional and centred
 
             for (const key in this.json.legend) {
-                if (Array.isArray(this.json.legend[key]) && Array.isArray((this.json.legend[key] as unknown[])[0])) {
-                    const matrix = this.json.legend[key] as Polymatrix;
+                const entry = this.json.legend[key];
+                if (this.isLegendPolymatrixEntry(entry)) {
+                    const matrix = entry;
                     const { width: realwidth, height: realheight } = this.polymatrixPixelSize(matrix);
                     const deltax = (maxWidth - realwidth) / 2 * -1;
                     const deltay = (maxHeight - realheight) / 2 * -1;
@@ -1464,7 +1454,7 @@ export abstract class RendererBase {
                     // create nested SVG of the piece, with border
                     const nested = this.rootSvg.defs().nested().id(key)
                         .viewbox(deltax, deltay, maxWidth, maxHeight);
-                    if (this.polymatrixLegendLattice() === "hex") {
+                    if (isPolymatrixHex(matrix)) {
                         nested.attr("overflow", "visible");
                     }
                     this.buildPolymatrix(nested, matrix, {divided: true});
@@ -1476,7 +1466,6 @@ export abstract class RendererBase {
                     }
                 }
             }
-            this.polymatrixHexIconLayout = prevHexIconLayout;
 
             if (fontStyleRules.length > 0) {
                 this.rootSvg.defs().element("style").words(fontStyleRules.join("\n"));
@@ -5708,21 +5697,18 @@ export abstract class RendererBase {
         return resolvePolymatrixLegendLattice(this.json);
     }
 
-    /** Polymatrix icon draw path: honeycomb when staging/legend; board style when isometric lintels. */
-    protected resolvePolyhexIconStyle(): string {
-        if (this.polymatrixHexIconLayout === "honeycomb") {
-            return "hex-odd-p";
-        }
-        const board = this.json?.board;
-        if (board !== null && board !== undefined && "style" in board && board.style !== undefined) {
-            return board.style;
-        }
-        return "hex-of-hex";
+    protected isLegendPolymatrixEntry(entry: unknown): entry is PolymatrixMatrix {
+        return isPolymatrixSquare(entry) || isPolymatrixHex(entry);
     }
 
-    protected polymatrixPixelSize(matrix: Polymatrix): { width: number; height: number } {
-        if (this.polymatrixLegendLattice() === "hex") {
-            return this.polymatrixHexPixelSize(matrix);
+    protected flatHexPolys(): boolean {
+        return this.json !== undefined && renderUsesFlatHexPolys(this.json.options);
+    }
+
+    protected polymatrixPixelSize(matrix: PolymatrixMatrix): { width: number; height: number } {
+        if (isPolymatrixHex(matrix)) {
+            const box = polymatrixHexLayoutBox(matrix, this.cellsize, this.flatHexPolys());
+            return { width: box.width, height: box.height };
         }
         const height = matrix.length;
         let width = 0;
@@ -5732,62 +5718,8 @@ export abstract class RendererBase {
         return { width: width * this.cellsize, height: height * this.cellsize };
     }
 
-    protected polymatrixHexPixelSize(matrix: Polymatrix): { width: number; height: number } {
-        const box = this.polyhexLayoutBox(matrix);
-        return { width: box.width, height: box.height };
-    }
-
-    protected polyhexLayoutBox(matrix: Polymatrix): { minX: number; minY: number; width: number; height: number } {
-        const style = this.resolvePolyhexIconStyle();
-        if (style === "hex-of-hex") {
-            return polyhexOfHexLayoutBox(matrix, this.cellsize);
-        }
-        const { orientation, offset } = hexOffsetParams(style);
-        const dim = this.cellsize;
-        const myHex = defineHex({ orientation, offset, dimensions: dim });
-        const gridW = Math.max(matrix[0]?.length ?? 1, 1);
-        const gridH = Math.max(matrix.length, 1);
-        const grid = new Grid(myHex, rectangle({ width: gridW, height: gridH }));
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        for (let y = 0; y < matrix.length; y++) {
-            const row = matrix[y];
-            if (row === undefined) {
-                continue;
-            }
-            for (let x = 0; x < row.length; x++) {
-                if (isPolymatrixCellEmpty(row[x])) {
-                    continue;
-                }
-                const hex = grid.getHex({ col: x, row: y }) as Hex | undefined;
-                if (hex === undefined) {
-                    continue;
-                }
-                for (const corner of hex.corners) {
-                    minX = Math.min(minX, corner.x);
-                    minY = Math.min(minY, corner.y);
-                    maxX = Math.max(maxX, corner.x);
-                    maxY = Math.max(maxY, corner.y);
-                }
-            }
-        }
-        if (minX === Infinity) {
-            const pad = POLYHEX_ICON_STROKE_PAD;
-            return { minX: -pad, minY: -pad, width: dim + pad * 2, height: dim + pad * 2 };
-        }
-        const pad = POLYHEX_ICON_STROKE_PAD;
-        return {
-            minX: minX - pad,
-            minY: minY - pad,
-            width: maxX - minX + pad * 2,
-            height: maxY - minY + pad * 2,
-        };
-    }
-
-    protected buildPolymatrix(svg: Svg, matrix: Polymatrix, opts: { divided?: boolean; tlmark?: boolean } = {}): void {
-        if (this.polymatrixLegendLattice() === "hex") {
+    protected buildPolymatrix(svg: Svg, matrix: PolymatrixMatrix, opts: { divided?: boolean; tlmark?: boolean } = {}): void {
+        if (isPolymatrixHex(matrix)) {
             this.buildPolyHex(svg, matrix, opts);
         } else {
             this.buildPoly(svg, matrix, opts);
@@ -5855,7 +5787,7 @@ export abstract class RendererBase {
         }
     }
 
-    protected buildPolyHex(svg: Svg, matrix: Polymatrix, {divided = false, tlmark = false} = {}): void {
+    protected buildPolyHex(svg: Svg, matrix: PolymatrixHex, {divided = false, tlmark = false} = {}): void {
         if (this.json === undefined || this.rootSvg === undefined) {
             throw new Error("Invalid JSON");
         }
@@ -5869,173 +5801,76 @@ export abstract class RendererBase {
         ) {
             baseColour = this.resolveColour(board.strokeColour) as string;
         }
-        const style = this.resolvePolyhexIconStyle();
+        const flat = this.flatHexPolys();
         const dim = this.cellsize;
-        const layoutBox = this.polyhexLayoutBox(matrix);
+        const layoutBox = polymatrixHexLayoutBox(matrix, dim, flat);
         const { minX, minY } = layoutBox;
         const edgeStroke = this.polymatrixEdgeStroke();
-        const exteriorStrokeW = polymatrixExteriorStrokeWidth(
+        const exteriorStrokeW = polymatrixHexExteriorStrokeWidth(
             matrix,
             layoutBox,
             dim,
             edgeStroke.width,
         );
         const legend = this.json.legend;
+        const geoms = polymatrixHexCellGeometries(matrix, dim, flat);
+        const polygonMap = new Map<string, IPoint[]>();
+        for (const g of geoms) {
+            polygonMap.set(`${g.q},${g.r}`, g.pts);
+        }
 
-        const drawCellPolygon = (
-            pts: { x: number; y: number }[],
-            cx: number,
-            cy: number,
-            x: number,
-            y: number,
-            cell: ReturnType<typeof resolvePolymatrixCell> & object,
-            exteriorEdges?: number[],
-            perCellOutline = true,
-        ): void => {
-            const colour = this.resolveColour(cell.fill) as string;
-            const fillColour = divided ? colour : colour;
-            let borderColour = colour;
-            if (divided) {
-                borderColour = baseColour;
+        for (const { q, r, cell } of polymatrixHexOccupied(matrix, legend)) {
+            const geom = geoms.find((g) => g.q === q && g.r === r);
+            if (geom === undefined) {
+                continue;
             }
-            const points = pts.map((p) => `${p.x - minX},${p.y - minY}`).join(" ");
-            svg.polygon(points).fill({ color: fillColour }).stroke({ color: borderColour, width: divided ? 0 : 1 });
+            const colour = this.resolveColour(cell.fill) as string;
+            const borderColour = divided ? baseColour : colour;
+            const points = geom.pts.map((p) => `${p.x - minX},${p.y - minY}`).join(" ");
+            svg.polygon(points).fill({ color: colour }).stroke({ color: borderColour, width: divided ? 0 : 1 });
 
-            if (perCellOutline) {
-                let edges = exteriorEdges;
-                if (edges === undefined) {
-                    edges = [];
-                    for (let dir = 0; dir < 6; dir++) {
-                        const nb = hexNeighborAt(x, y, dir);
-                        const nrow = matrix[nb.row];
-                        const neighbour = nrow?.[nb.col];
-                        if (!isPolymatrixCellEmpty(neighbour)) {
-                            continue;
-                        }
-                        edges.push(dir);
-                    }
-                }
-                for (const edge of edges) {
-                    const c0 = pts[edge]!;
-                    const c1 = pts[(edge + 1) % 6]!;
+            if (!divided) {
+                for (const edge of polymatrixCellExteriorEdgeIndices(polygonMap, q, r)) {
+                    const c0 = geom.pts[edge]!;
+                    const c1 = geom.pts[(edge + 1) % 6]!;
                     this.drawPolyhexEdge(svg, c0.x - minX, c0.y - minY, c1.x - minX, c1.y - minY, exteriorStrokeW);
                 }
             }
 
             if (cell.glyphs.length > 0) {
                 const glyphSize = dim * 0.45;
-                const overlay = svg.group().translate(cx - minX, cy - minY);
+                const overlay = svg.group().translate(geom.cx - minX, geom.cy - minY);
                 this.composeGlyphsLayer(overlay, cell.glyphs, {
-                    legendKey: `polyhex-${x}-${y}`,
+                    legendKey: `polyhex-${q}-${r}`,
                     cellsize: glyphSize,
                     layout: "legend",
                     fontStyleRules: [],
                 });
             }
-        };
+        }
 
-        if (style === "hex-of-hex") {
-            const centerGrid = polyhexOfHexCenterGrid(matrix, dim);
-            for (const { x, y, cell } of polymatrixOccupied(matrix, legend)) {
-                const pts = polyhexOfHexCellPolygon(centerGrid, x, y, dim);
-                if (pts === undefined) {
-                    continue;
-                }
-                const center = centerGrid[y]![x]!;
-                const exterior = polyhexOfHexExteriorEdges(matrix, centerGrid, x, y, dim);
-                drawCellPolygon(pts, center.x, center.y, x, y, cell, exterior, !divided);
-            }
-            if (divided) {
-                const segments = polyhexOfHexExteriorSegments(matrix, centerGrid, dim);
-                const pathDs = chainExteriorSegmentsToPathD(segments, minX, minY);
-                for (const d of pathDs) {
-                    svg.path(d)
-                        .fill("none")
-                        .stroke({
-                            color: edgeStroke.colour,
-                            width: exteriorStrokeW,
-                            opacity: edgeStroke.opacity,
-                            linecap: "butt",
-                            linejoin: "miter",
-                        });
-                }
-            }
-        } else {
-            const { orientation, offset } = hexOffsetParams(style);
-            const myHex = defineHex({ orientation, offset, dimensions: dim });
-            const gridW = Math.max(matrix[0]?.length ?? 1, 1);
-            const gridH = Math.max(matrix.length, 1);
-            const grid = new Grid(myHex, rectangle({ width: gridW, height: gridH }));
-            const polygonsByCell = new Map<string, { pts: IPoint[]; hex: Hex }>();
-            for (const { x, y } of polymatrixOccupied(matrix, legend)) {
-                const hex = grid.getHex({ col: x, row: y }) as Hex | undefined;
-                if (hex === undefined) {
-                    continue;
-                }
-                const pts = hex.corners.map((c) => ({ x: c.x, y: c.y }));
-                polygonsByCell.set(`${x},${y}`, { pts, hex });
-            }
-            const polygonMap = new Map<string, IPoint[]>();
-            for (const [key, { pts }] of polygonsByCell) {
-                polygonMap.set(key, pts);
-            }
-            const exteriorAt = (col: number, row: number): number[] =>
-                polymatrixCellExteriorEdgeIndices(polygonMap, col, row);
-            for (const { x, y, cell } of polymatrixOccupied(matrix, legend)) {
-                const entry = polygonsByCell.get(`${x},${y}`);
-                if (entry === undefined) {
-                    continue;
-                }
-                const exterior = exteriorAt(x, y);
-                drawCellPolygon(entry.pts, entry.hex.x, entry.hex.y, x, y, cell, exterior, !divided);
-            }
-            if (divided) {
-                const segments = polymatrixExteriorSegmentsFromPolygons(polygonMap, exteriorAt);
-                const pathDs = chainExteriorSegmentsToPathD(segments, minX, minY);
-                for (const d of pathDs) {
-                    svg.path(d)
-                        .fill("none")
-                        .stroke({
-                            color: edgeStroke.colour,
-                            width: exteriorStrokeW,
-                            opacity: edgeStroke.opacity,
-                            linecap: "butt",
-                            linejoin: "miter",
-                        });
-                }
+        if (divided) {
+            const pathDs = polymatrixHexChainedExteriorPaths(matrix, dim, flat, minX, minY);
+            for (const d of pathDs) {
+                svg.path(d)
+                    .fill("none")
+                    .stroke({
+                        color: edgeStroke.colour,
+                        width: exteriorStrokeW,
+                        opacity: edgeStroke.opacity,
+                        linecap: "butt",
+                        linejoin: "miter",
+                    });
             }
         }
 
         if (tlmark) {
-            const first = polymatrixOccupied(matrix, legend)[0];
+            const first = geoms[0];
             if (first !== undefined) {
-                let cx: number | undefined;
-                let cy: number | undefined;
-                if (style === "hex-of-hex") {
-                    const centerGrid = polyhexOfHexCenterGrid(matrix, dim);
-                    const center = centerGrid[first.y]?.[first.x];
-                    if (center !== undefined) {
-                        cx = center.x;
-                        cy = center.y;
-                    }
-                } else {
-                    const { orientation, offset } = hexOffsetParams(style);
-                    const myHex = defineHex({ orientation, offset, dimensions: dim });
-                    const gridW = Math.max(matrix[0]?.length ?? 1, 1);
-                    const gridH = Math.max(matrix.length, 1);
-                    const grid = new Grid(myHex, rectangle({ width: gridW, height: gridH }));
-                    const hex = grid.getHex({ col: first.x, row: first.y }) as Hex | undefined;
-                    if (hex !== undefined) {
-                        cx = hex.x;
-                        cy = hex.y;
-                    }
-                }
-                if (cx !== undefined && cy !== undefined) {
-                    svg.circle(dim / 5)
-                        .center(cx - minX, cy - minY)
-                        .stroke({ width: 1, color: this.options.colourContext.strokes })
-                        .fill(this.options.colourContext.strokes);
-                }
+                svg.circle(dim / 5)
+                    .center(first.cx - minX, first.cy - minY)
+                    .stroke({ width: 1, color: this.options.colourContext.strokes })
+                    .fill(this.options.colourContext.strokes);
             }
         }
     }

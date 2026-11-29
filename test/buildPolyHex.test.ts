@@ -11,7 +11,15 @@ const makeDraw = (): Svg => {
     return SVG(document.documentElement) as Svg;
 };
 
-describe("buildPolyHex", () => {
+const isoPieces5 = [
+    [[], [], [], []],
+    [[], [], [], [], []],
+    [[], [], [], [], [], []],
+    [[], [], [], [], []],
+    [[], [], [], []],
+] as APRenderRep["pieces"];
+
+describe("buildPolyHex (axial)", () => {
     it("places per-cell decorations in a group, not a clipped nested svg", () => {
         const json: APRenderRep = {
             renderer: "isometric",
@@ -19,24 +27,17 @@ describe("buildPolyHex", () => {
             legend: {
                 PUNCT_DOT: { name: "circle", paint: { fill: "#111" }, scale: 0.35 },
                 T: [
-                    [{ fill: 1, glyph: "PUNCT_DOT" }, { fill: 1 }],
-                    [{ fill: 1 }, 0],
+                    [1, 0, { fill: 1, glyph: "PUNCT_DOT" }],
+                    [0, 1, 1],
                 ],
             },
-            pieces: [
-                [[], [], [], []],
-                [[], [], [], [], []],
-                [[], [], [], [], [], []],
-                [[], [], [], [], []],
-                [[], [], [], []],
-            ] as APRenderRep["pieces"],
+            pieces: isoPieces5,
         };
         const draw = makeDraw();
         render(json, { target: draw, staticAnimations: true });
         const piece = draw.findOne("#T") as Svg;
         expect(piece).to.not.equal(null);
-        const nestedGlyphLayers = piece!.find("svg").length;
-        expect(nestedGlyphLayers).to.equal(0);
+        expect(piece!.find("svg").length).to.equal(0);
         expect(piece!.find("g").length).to.be.greaterThan(0);
     });
 
@@ -48,17 +49,12 @@ describe("buildPolyHex", () => {
                 PUNCT_DOT: { name: "circle", paint: { fill: "#111" }, scale: 0.35 },
                 MINOR_DOT: { name: "circle", paint: { fill: "#fff", stroke: "#111" }, scale: 0.3 },
                 P3b: [
-                    [0, { fill: 1, glyph: "MINOR_DOT" }],
-                    [{ fill: 1, glyph: "MINOR_DOT" }, { fill: 1, glyph: "PUNCT_DOT" }],
+                    [1, 0, { fill: 1, glyph: "MINOR_DOT" }],
+                    [0, 1, { fill: 1, glyph: "MINOR_DOT" }],
+                    [1, 1, { fill: 1, glyph: "PUNCT_DOT" }],
                 ],
             },
-            pieces: [
-                [[], [], [], []],
-                [[], [], [], [], []],
-                [[], [], [], [], [], []],
-                [[], [], [], [], []],
-                [[], [], [], []],
-            ] as APRenderRep["pieces"],
+            pieces: isoPieces5,
         };
         const draw = makeDraw();
         render(json, { target: draw, staticAnimations: true });
@@ -78,36 +74,24 @@ describe("buildPolyHex", () => {
         }
     });
 
-    it("renders occupied hex polygons for a hex-board polymatrix legend", () => {
+    it("renders occupied hex polygons for a polymatrixHex legend", () => {
         const json: APRenderRep = {
             renderer: "isometric",
-            board: {
-                style: "hex-of-hex",
-                minWidth: 4,
-                maxWidth: 6,
-            },
+            board: { style: "hex-of-hex", minWidth: 4, maxWidth: 6 },
             legend: {
                 T: [
-                    [
-                        { fill: 1, glyph: { name: "circle", paint: { fill: "#000" } } },
-                        { fill: 1 },
-                        null,
-                    ],
-                    [null, { fill: 1 }, null],
+                    [1, 0, { fill: 1, glyph: { name: "circle", paint: { fill: "#000" } } }],
+                    [0, 1, 1],
+                    [1, 1, 1],
                 ],
             },
-            pieces: [
-                [[], [], [], []],
-                [[], [], [], [], []],
-                [[], [], [], [], [], []],
-                [[], [], [], [], []],
-                [[], [], [], []],
-            ] as APRenderRep["pieces"],
+            pieces: isoPieces5,
         };
         const draw = makeDraw();
         render(json, { target: draw, staticAnimations: true });
         const piece = draw.findOne("#T");
         expect(piece).to.not.equal(null);
-        expect(piece!.find("polygon").length).to.be.greaterThan(0);
+        expect(piece!.find("polygon").length).to.equal(3);
+        expect(piece!.find("path").length).to.equal(1);
     });
 });

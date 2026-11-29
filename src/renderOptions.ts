@@ -51,6 +51,10 @@ export interface IRenderOptions extends IRendererOptionsIn {
      * Inline glyph only: `null` or a style-only board (`{ "style": "hex-of-hex" }`, etc.) forwarded to the mini render rep.
      */
     board?: APRenderRep["board"];
+    /**
+     * Render JSON `options` flags forwarded into inline mini reps (e.g. `hex-poly-flat`).
+     */
+    repOptions?: APRenderRep["options"];
 }
 
 /**

@@ -20,17 +20,14 @@ describe("polymatrix schema", () => {
         expect(validate(rep)).to.equal(true);
     });
 
-    it("accepts polymatrix cells with fill and glyph", () => {
+    it("accepts axial polymatrixHex with fill and glyph", () => {
         const rep: APRenderRep = {
             renderer: "isometric",
             board: { style: "hex-of-hex", minWidth: 3, maxWidth: 5 },
             legend: {
                 T: [
-                    [
-                        { fill: 1, glyph: { name: "circle", paint: { fill: "#000" } } },
-                        null,
-                    ],
-                    [{ fill: 1 }, { fill: 1, glyph: "MINOR_DOT" }],
+                    [0, 0, { fill: 1, glyph: { name: "circle", paint: { fill: "#000" } } }],
+                    [1, 0, { fill: 1, glyph: "MINOR_DOT" }],
                 ],
                 MINOR_DOT: { name: "circle", paint: { fill: "#fff", stroke: "#000" } },
                 P: { piece: "hexp", colour: 1 },
@@ -42,7 +39,18 @@ describe("polymatrix schema", () => {
                 [[], [], [], []],
                 [[], [], []],
             ],
-            areas: [{ type: "polyomino", label: "sel", matrix: [[{ fill: 2 }]] }],
+            areas: [
+                {
+                    type: "polyomino",
+                    label: "sel",
+                    lattice: "hex",
+                    matrix: [
+                        [0, 0, 2],
+                        [1, 0, 1],
+                    ],
+                },
+            ],
+            options: ["hex-poly-flat"],
         };
         expect(validate(rep)).to.equal(true, JSON.stringify(validate.errors));
     });

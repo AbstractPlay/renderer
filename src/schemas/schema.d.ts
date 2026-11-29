@@ -57,9 +57,22 @@ export type TextPaintBorderEntry = "auto" | PaintEntry;
  */
 export type PolymatrixCellGlyph = Glyph | Glyph[] | string;
 /**
- * Schema for the `matrix` part of a polyomino-related feature
+ * Square-lattice polymatrix: row/column matrix for polyomino staging and square-board overlays.
  */
 export type Polymatrix = (ColourResolvable | PolymatrixHexCell | 0 | null)[][];
+/**
+ * Hex-lattice polymatrix: flat list of axial `[q, r, desc]` triples. Orientation is render-wide (`hex-poly-flat` option); default is pointy.
+ *
+ * @minItems 1
+ */
+export type PolymatrixHex = [PolymatrixHexCellTriple, ...PolymatrixHexCellTriple[]];
+/**
+ * One occupied hex in an axial polymatrix: `[q, r, desc]` (cube/axial coordinates; omit empty cells).
+ *
+ * @minItems 3
+ * @maxItems 3
+ */
+export type PolymatrixHexCellTriple = [number, number, ColourResolvable | PolymatrixHexCell];
 /**
  * Schema for a single piece in an `isoPieces` object.
  */
@@ -516,7 +529,7 @@ export interface APRenderRep {
     | "isometric"
     | "tree-pyramid";
   /**
-   * A list of flags to pass to the renderer. The `hide-labels` option hides all external row/column labels. The `hide-labels-half` option only applies to boards with double labelling (e.g., square boards), and it hides the labels on the top and right of the board. On `squares*` and `vertex` boards, `hide-labels-north`, `hide-labels-south`, `hide-labels-west`, and `hide-labels-east` hide labels on that board edge (grid north = row 0); `hide-labels-half` is equivalent to north plus east. `no-border` hides the very outside border of the square boards. The `hw-*` options are for Homeworlds. The option `clickable-edges` only applies to rect-of-hex and `squares*` boards and makes the individual edges clickable. The option `reverse-letters` reverses the order of the column or row displaying letters. The option `reverse-numbers` does the same for numerical labelling. The option `swap-labels` swaps the position of the letters and numbers on `squares*` and `vertex` boards; on `circular-wheel*` boards it replaces default letter labels around the circumference with numbers `1` through `n`. The option `no-piece-click` disables all click handling of pieces; instead only the board cells themselves detect the clicks.
+   * A list of flags to pass to the renderer. `hex-poly-flat` draws axial hex polymatrices with flat-top honeycomb geometry (default is pointy). The `hide-labels` option hides all external row/column labels. The `hide-labels-half` option only applies to boards with double labelling (e.g., square boards), and it hides the labels on the top and right of the board. On `squares*` and `vertex` boards, `hide-labels-north`, `hide-labels-south`, `hide-labels-west`, and `hide-labels-east` hide labels on that board edge (grid north = row 0); `hide-labels-half` is equivalent to north plus east. `no-border` hides the very outside border of the square boards. The `hw-*` options are for Homeworlds. The option `clickable-edges` only applies to rect-of-hex and `squares*` boards and makes the individual edges clickable. The option `reverse-letters` reverses the order of the column or row displaying letters. The option `reverse-numbers` does the same for numerical labelling. The option `swap-labels` swaps the position of the letters and numbers on `squares*` and `vertex` boards; on `circular-wheel*` boards it replaces default letter labels around the circumference with numbers `1` through `n`. The option `no-piece-click` disables all click handling of pieces; instead only the board cells themselves detect the clicks.
    */
   options?: (
     | "hide-labels"
@@ -538,6 +551,7 @@ export interface APRenderRep {
     | "no-piece-shadow"
     | "no-iso-depth-shade"
     | "no-iso-cell-footprint"
+    | "hex-poly-flat"
   )[];
   /**
    * Shared custom SVG definitions referenced by legend layers (`def`). Keys are definition ids; values hold `viewBox` and sanitized `markup`.
@@ -549,7 +563,7 @@ export interface APRenderRep {
    * Map each `piece` to an actual glyph with possible options.
    */
   legend?: {
-    [k: string]: string | Glyph | [Glyph, ...Glyph[]] | Polymatrix | IsoPiece;
+    [k: string]: string | Glyph | [Glyph, ...Glyph[]] | Polymatrix | PolymatrixHex | IsoPiece;
   };
   /**
    * This is the game board itself.
@@ -844,7 +858,7 @@ export interface CustomGlyph {
   colour2?: ColourResolvable | Gradient;
 }
 /**
- * Polymatrix cell with explicit fill and optional per-cell glyph overlay (hex lattice and decorated square polyforms).
+ * Cell description (`desc`) for polymatrix cells: explicit fill and optional per-cell glyph overlay.
  */
 export interface PolymatrixHexCell {
   fill: ColourResolvable;
@@ -1940,7 +1954,10 @@ export interface AreaReserves {
 export interface AreaPolyomino {
   type: "polyomino";
   label: RenderLabel;
-  matrix: Polymatrix;
+  /**
+   * Staging preview shape: square row/column matrix or axial hex triple list when `lattice` is `hex`.
+   */
+  matrix: Polymatrix | PolymatrixHex;
   /**
    * Polyomino manipulation lattice for this area. `square` — 90° steps and flips; `hex` — 60° steps only (no flip). When omitted, inferred from `board.style`.
    */

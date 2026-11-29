@@ -70,17 +70,15 @@ export {
     polymatrixOccupied,
     polymatrixLattice,
     resolvePolymatrixLegendLattice,
-    isPolymatrixHoneycombConnected,
-    hexNeighborAt,
     type PolyLattice,
 } from "./common/polymatrix.js";
-export { isBoardStyleOnlyInline, usesInlineGlyphRender } from "./common/inlineGlyphBoard.js";
 export {
-    polyformToHexLintels,
-    polyformToBoardPieces,
-    type PolyformBoardIsoPiece,
-    type PolyformLintelCell,
-} from "./common/polyhexMatrix.js";
+    isPolymatrixHex,
+    isPolymatrixHexConnected,
+    isPolymatrixSquare,
+    type PolymatrixMatrix,
+} from "./common/polymatrixHex.js";
+export { isBoardStyleOnlyInline, usesInlineGlyphRender } from "./common/inlineGlyphBoard.js";
 
 /**
  * Creates a detached DOM element into which the image is rendered unseen.
@@ -116,6 +114,7 @@ const isIsoLegendEntry = (entry: LegendEntry): boolean => {
 const buildMiniLegendRep = (
     entry: LegendEntry,
     board: APRenderRep["board"] = null,
+    options?: APRenderRep["options"],
 ): APRenderRep => {
     if (isIsoLegendEntry(entry)) {
         return {
@@ -123,18 +122,20 @@ const buildMiniLegendRep = (
             board,
             legend: { A: entry },
             pieces: "A",
+            ...(options !== undefined ? { options } : {}),
         };
     }
     return {
         board,
         legend: { A: entry },
         pieces: "A",
+        ...(options !== undefined ? { options } : {}),
     };
 };
 
 const renderMiniLegend = (entry: LegendEntry, opts = {} as IRenderOptions): string => {
     const board = opts.board !== undefined ? opts.board : null;
-    const obj = buildMiniLegendRep(entry, board);
+    const obj = buildMiniLegendRep(entry, board, opts.repOptions);
     if (opts.target != null) {
         const renderOpts = { ...opts, staticAnimations: true };
         const canvas = render(obj, renderOpts);
