@@ -1,10 +1,11 @@
-import { Svg, G as SVGG } from "@svgdotjs/svg.js";
+import { Box as SVGBox, G as SVGG, Svg } from "@svgdotjs/svg.js";
 import { IPolyPolygon } from "../grids/_base.js";
 import { APRenderRep } from "../schemas/schema.js";
 import { peripheralReferenceSides } from "../references/helpers.js";
 import { IRendererOptionsIn, RendererBase} from "./_base.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
 import { placeInlineLegendIcon } from "../common/plotting.js";
+import { renderPolyominoAreas } from "./polyominoAreas.js";
 
 /**
  * This is the default renderer used for most games.
@@ -135,5 +136,16 @@ export class DefaultRenderer extends RendererBase {
         }
         this.rootSvg.viewbox(0, 0, this.cellsize, this.cellsize);
         placeInlineLegendIcon({ svg: this.rootSvg, piece, cellsize: this.cellsize, scalingFactor: 0.9 });
+    }
+
+    /** Hex polymatrix stash entries need the polyomino hand slot layout (same as isometric). */
+    protected piecesArea(box: SVGBox, opts?: { padding?: number; canvas?: Svg }): { newY: number | undefined; width: number | undefined } {
+        const hasPiecesAreas = this.json?.areas?.some((a) => a.type === "pieces") === true;
+        const hasPolyomino = this.json?.areas?.some((a) => a.type === "polyomino") === true;
+        const hexPolymatrixHand = hasPiecesAreas && this.polymatrixLegendLattice() === "hex";
+        if (hasPolyomino || hexPolymatrixHand) {
+            return renderPolyominoAreas.call(this, box, { dominoTilesUnsupported: true });
+        }
+        return super.piecesArea(box, opts);
     }
 }

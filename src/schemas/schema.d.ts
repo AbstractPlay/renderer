@@ -409,6 +409,10 @@ export type PiecesHomeworlds = string[][];
  */
 export type PiecesTree = [TreeNode, ...TreeNode[]];
 /**
+ * Per-area size multiplier on default hand/stash layout (`pieces` and `polyomino` areas). `1` keeps renderer defaults; `2` doubles slot pitch and piece draw size.
+ */
+export type AreaLayoutScale = number;
+/**
  * Plain string or structured label with i18n key and optional seat actor.
  */
 export type RenderLabel = string | StructuredRenderLabel;
@@ -1884,6 +1888,7 @@ export interface AreaPieces {
    * When true, draws a semi-opaque overlay over the piece grid in this area (not the title). Clicks still reach the pieces beneath. Set in game `render()` when needed.
    */
   veiled?: boolean;
+  scale?: AreaLayoutScale;
 }
 /**
  * A domino tile for use in a `pieces` area. Composes two legend entries (west/left and east/right) into one 2:1 flat tile at render time. Domino pairing is area-only; board placement uses separate half legends per cell.
@@ -1966,6 +1971,7 @@ export interface AreaPolyomino {
    * Optional. A colour you want to shade the background with. Helpful when dealing with borderless pieces or weird colours.
    */
   background?: Colourfuncs | Colourstrings;
+  scale?: AreaLayoutScale;
 }
 /**
  * The 'stash' definition for the homeworlds renderer. All colours must be specified. Empty strings represent empty stashes.

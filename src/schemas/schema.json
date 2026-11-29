@@ -1968,6 +1968,12 @@
             ],
             "additionalProperties": false
         },
+        "areaLayoutScale": {
+            "description": "Per-area size multiplier on default hand/stash layout (`pieces` and `polyomino` areas). `1` keeps renderer defaults; `2` doubles slot pitch and piece draw size.",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 1
+        },
         "areaPieces": {
             "description": "The only area currently used by the default renderer. Given a list of pieces from the legend, it will place them all in a bar beneath the board. The pieces will be individually clickable. Current use is for tracking pieces being rearranged in Realm. Entries may be legend keys or domino tile refs that fuse two half legends into one 2:1 tile.",
             "type": "object",
@@ -2035,6 +2041,9 @@
                 "veiled": {
                     "description": "When true, draws a semi-opaque overlay over the piece grid in this area (not the title). Clicks still reach the pieces beneath. Set in game `render()` when needed.",
                     "type": "boolean"
+                },
+                "scale": {
+                    "$ref": "#/$defs/areaLayoutScale"
                 }
             },
             "required": [
@@ -2133,6 +2142,9 @@
                         }
                     ],
                     "default": "#fff"
+                },
+                "scale": {
+                    "$ref": "#/$defs/areaLayoutScale"
                 }
             },
             "required": [

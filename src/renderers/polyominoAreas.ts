@@ -5,6 +5,7 @@ import type { RendererBase } from "./_base.js";
 import { areaTitleBand, measureAreaTitle, placeAreaTitleInBand } from "../common/areaLabelText.js";
 import { labelDisplayText } from "../common/renderLabel.js";
 import { x2uid } from "../common/glyph2uid.js";
+import { areaLayoutScale, piecesAreaColumnCount } from "../common/areaScale.js";
 import { polymatrixHasCellGlyphs, polymatrixLattice } from "../common/polymatrix.js";
 
 const icons = new Map<string, string>([
@@ -30,7 +31,7 @@ function polyominoAreaLattice(area: AreaPolyomino, renderer: RendererBase): "squ
 }
 
 /** Match polyomino hand scale; polymatrix icons are authored at board `cellsize`. */
-const POLYOMINO_HAND_SCALE = 0.75;
+const POLYOMINO_HAND_SCALE = 0.9;
 
 export function renderPolyominoAreas(
     this: RendererBase,
@@ -50,16 +51,15 @@ export function renderPolyominoAreas(
     for (let iArea = 0; iArea < areas.length; iArea++) {
         const area = areas[iArea] as AreaPieces | AreaPolyomino;
         if (area.type === "pieces") {
+            const dial = areaLayoutScale(area);
             const numPieces = area.pieces.length;
-            const textHeight = this.cellsize / 3;
-            const cellsize = this.cellsize;
+            const textHeight = (this.cellsize / 3) * dial;
+            const cellsize = this.cellsize * dial;
             const slotPitch = cellsize;
             const rowHeight = cellsize;
-            const boardWidth = Math.max(1, Math.floor(box.width / slotPitch));
-            let desiredWidth = boardWidth;
-            if (area.width !== undefined) {
-                desiredWidth = Math.min(area.width, boardWidth);
-            }
+            const autoCols = piecesAreaColumnCount(box.width, this.cellsize, dial);
+            const desiredWidth =
+                area.width === undefined ? autoCols : Math.min(area.width, autoCols);
             const numRows = Math.ceil(numPieces / desiredWidth);
             const areaWidth = slotPitch * desiredWidth;
             const areaLabelText = labelDisplayText(area.label);
@@ -132,16 +132,17 @@ export function renderPolyominoAreas(
             });
             nested.width(Math.max(areaWidth, areaLabelWidth));
             nested.move(box.x, placeY);
-            placeY += areaHeight + 2 + this.cellsize * 0.5;
+            placeY += areaHeight + 2 + this.cellsize * 0.5 * dial;
         } else {
             const polyArea = area;
+            const dial = areaLayoutScale(polyArea);
             const lattice = polyominoAreaLattice(polyArea, this);
             const iconOrder =
                 lattice === "hex" ? (["ccw", "cw", "cancel"] as const) : (["ccw", "cw", "flipx", "flipy", "cancel"] as const);
             const numRows = 5;
             const desiredWidth = lattice === "hex" ? 3 : 5;
-            const textHeight = this.cellsize / 3;
-            const cellsize = this.cellsize;
+            const textHeight = (this.cellsize / 3) * dial;
+            const cellsize = this.cellsize * dial;
             const areaWidth = cellsize * desiredWidth;
             const polyLabelText = labelDisplayText(area.label);
             const polyLabelFill = this.options.colourContext.strokes;
@@ -210,7 +211,7 @@ export function renderPolyominoAreas(
             });
             nested.width(Math.max(areaWidth, polyLabelWidth));
             nested.move(box.x, placeY);
-            placeY += areaHeight + 2 + this.cellsize * 0.33;
+            placeY += areaHeight + 2 + this.cellsize * 0.33 * dial;
         }
     }
     return { newY: undefined, width: undefined };

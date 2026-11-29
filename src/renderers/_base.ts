@@ -19,6 +19,7 @@ import { sheets } from "../sheets/index.js";
 import { applyCellInsetToMovePoints, shouldApplyMoveCellInset } from "../common/annotationInset.js";
 import { projectPoint, scale, rotate, usePieceAt, calcPyramidOffset, calcLazoOffset, projectPointEllipse, rotatePoint, calcBearing, smallestDegreeDiff, shortenLine, roundPolygon } from "../common/plotting.js";
 import { areaTitleBand, measureAreaTitle, placeAreaTitleInBand, placeTextInkTop } from "../common/areaLabelText.js";
+import { areaLayoutScale, piecesAreaColumnCount } from "../common/areaScale.js";
 import { dominoClickPayload, composeDominoTile, buildPiecesAreaRows, isDominoTileRef, piecesAreaCaption, piecesAreaCaptionTextYFromSlotTop, piecesAreaDominoTileTopFromSlotTop, piecesAreaHorizontalGap, piecesAreaLegendKey, piecesAreaPieceCenterYFromSlotTop, piecesAreaSlotHeight, piecesAreaSlotWidth, piecesAreaVerticalGap, shouldRotateAreaPieces } from "../common/dominoHand.js";
 import { glyph2uid, x2uid } from "../common/glyph2uid.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
@@ -4859,24 +4860,20 @@ export abstract class RendererBase {
         if ( (this.json !== undefined) && (this.json.areas !== undefined) && (Array.isArray(this.json.areas)) && (this.json.areas.length > 0) ) {
             const areas = this.json.areas.filter((x) => x.type === "pieces") as AreaPieces[];
             const boardBottom = box.y2; // + this.cellsize;
-            // Width in number of cells, taking the maximum board width
-            const boardWidth = Math.floor(box.width / this.cellsize);
             placeY = boardBottom + padding;
             for (let iArea = 0; iArea < areas.length; iArea++) {
                 const area = areas[iArea];
+                const dial = areaLayoutScale(area);
                 const rotation = shouldRotateAreaPieces(area) ? this.getRotation() : 0;
                 let hpad = 0;
                 if (area.spacing !== undefined) {
-                    hpad = this.cellsize * area.spacing;
+                    hpad = this.cellsize * area.spacing * dial;
                 }
-                let desiredWidth = boardWidth;
-                if (area.width !== undefined) {
-                    desiredWidth = area.width;
-                }
+                const desiredWidth = piecesAreaColumnCount(box.width, this.cellsize, dial, area.width);
                 const pieceRows = buildPiecesAreaRows(area.pieces, desiredWidth);
-                const textHeight = this.cellsize / 3; // 10; // the allowance for the label
-                const cellsize = this.cellsize * 0.75;
-                const boardCellsize = this.cellsize;
+                const textHeight = (this.cellsize / 3) * dial;
+                const cellsize = this.cellsize * 0.75 * dial;
+                const boardCellsize = this.cellsize * dial;
                 let labelColour = this.options.colourContext.labels;
                 if ( (this.json.board !== null) && ("labelColour" in this.json.board) && (this.json.board.labelColour !== undefined) ) {
                     labelColour = this.resolveColour(this.json.board.labelColour) as string;
@@ -5026,7 +5023,7 @@ export abstract class RendererBase {
                 nested.viewbox(vbx, vby, realWidth, vbh);
 
                 nested.move(box.x, placeY);
-                placeY += areaHeight + 2 + (this.cellsize * 0.5);
+                placeY += areaHeight + 2 + this.cellsize * 0.5 * dial;
             }
         }
         return {newY: placeY, width: finalWidth};
