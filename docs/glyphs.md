@@ -228,6 +228,7 @@ When `renderer` is `isometric`, an `isoPiece` legend entry may layer contact-she
 | --- | --- | --- |
 | `top` | `cylinder`, `hexp`, `hexf`, hex lintels | Array of glyph objects stacked on the top face (bottom to top), same fields as flat legend glyphs. |
 | `decor` | `cube`, cube lintels (`lintelN` … `lintelEW`, …) | Map of intrinsic face (`top`, `north`, `east`, `south`, `west`) to glyph arrays. Uses the same N/E/S/W convention as `faces` on multi-colour cubes—not screen left/right. |
+| `opacity` | coloured `isoPiece` entries | Face fill opacity (`0`–`1`). Strokes and `top`/`decor` overlays stay fully opaque. Omitted means `1`. |
 
 Glyphs are isometrically projected with the active `board.projection` preset and rotate with piece yaw like face colours. Include the sheets that define overlay artwork in render options (for example `piecepack`); the default sheet list is unchanged.
 

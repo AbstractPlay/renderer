@@ -619,7 +619,7 @@ describe("IsometricRenderer depth cues", () => {
         return (rect.fill() as string).toLowerCase();
     };
 
-    it("should use thicker strokes on pieces than on terrain surfaces", () => {
+    it("should use thicker strokes on pieces than on terrain surfaces at default board weight", () => {
         const draw = makeDraw();
         const renderer = new IsometricRenderer();
         const rep: APRenderRep = {
@@ -628,7 +628,6 @@ describe("IsometricRenderer depth cues", () => {
                 style: "squares",
                 width: 2,
                 height: 2,
-                strokeWeight: 2,
                 heightmap: [[30, 0], [0, 0]],
             },
             legend: { R: { piece: "cube", height: 30, colour: "#c0392b" } },
@@ -638,9 +637,30 @@ describe("IsometricRenderer depth cues", () => {
 
         const pieceStroke = symbolLineStrokeWidth(draw, "R");
         const surfaceStroke = symbolLineStrokeWidth(draw, "_surface_30");
-        // expect(pieceStroke).to.equal(3);
-        // expect(surfaceStroke).to.equal(2);
+        expect(pieceStroke).to.equal(2);
+        expect(surfaceStroke).to.equal(1);
         expect(pieceStroke).to.be.greaterThan(surfaceStroke);
+    });
+
+    it("does not scale piece outline weight with board strokeWeight", () => {
+        const draw = makeDraw();
+        const renderer = new IsometricRenderer();
+        const rep: APRenderRep = {
+            renderer: "isometric",
+            board: {
+                style: "squares",
+                width: 1,
+                height: 1,
+                strokeWeight: 5,
+                heightmap: [[30]],
+            },
+            legend: { R: { piece: "cube", height: 30, colour: "#c0392b" } },
+            pieces: [[[{ glyph: "R" }]]],
+        };
+        renderer.render(rep, draw, baseOptions);
+
+        expect(symbolLineStrokeWidth(draw, "R")).to.equal(2);
+        expect(symbolLineStrokeWidth(draw, "_surface_30")).to.equal(5);
     });
 
     it("should shade single-colour cube faces with fixed upper-left light", () => {
@@ -977,6 +997,47 @@ describe("IsometricRenderer depth cues", () => {
         expect(leftFill).to.not.equal(isoDepthModulate(isoShadeFace(south, "left"), 0.5).toLowerCase());
     });
 
+    it("should apply isoPiece opacity to depth-shaded face fills", () => {
+        const draw = makeDraw();
+        const renderer = new IsometricRenderer();
+        const rep: APRenderRep = {
+            renderer: "isometric",
+            board: { style: "squares", width: 2, height: 2 },
+            legend: { R: { piece: "cube", height: 30, colour: "#c0392b", opacity: 0 } },
+            pieces: [[[{ glyph: "R" }], []], [[], []]],
+        };
+        renderer.render(rep, draw, baseOptions);
+
+        expect(draw.findOne("#R__db0__o0")).to.not.equal(null);
+        const side = draw.findOne("#isoRectSide30_R__db0__o0_L") as { fill?: (v: unknown) => unknown; attr: (n: string) => unknown } | null;
+        expect(side).to.not.equal(null);
+        expect(side!.attr("fill-opacity")).to.equal(0);
+        const topRef = draw.findOne('[id*="isoRect100_R__db0__o0"]') as { find: (s: string) => { attr: (n: string) => unknown }[] } | null;
+        expect(topRef).to.not.equal(null);
+        expect(topRef!.find("rect")[0]?.attr("fill-opacity")).to.equal(0);
+    });
+
+    it("should apply isoPiece opacity to hex lintel side faces", () => {
+        const draw = makeDraw();
+        const renderer = new IsometricRenderer();
+        const rep: APRenderRep = {
+            renderer: "isometric",
+            board: { style: "hex-of-hex", minWidth: 3, maxWidth: 3 },
+            legend: { L: { piece: "lintelp_E", height: 50, colour: 1, opacity: 0 } },
+            pieces: [[[{ glyph: "L" }], []], [[], []]],
+        };
+        renderer.render(rep, draw, baseOptions);
+
+        const lintel = draw.findOne("[id^='L__db']");
+        expect(lintel).to.not.equal(null);
+        const paths = lintel!.find("path");
+        expect(paths.length).to.be.greaterThan(0);
+        expect(paths.every((p) => Number(p.attr("fill-opacity")) === 0)).to.equal(true);
+        const topRef = draw.findOne('[id*="isoHex100_L__db"]') as { find: (s: string) => { attr: (n: string) => unknown }[] } | null;
+        expect(topRef).to.not.equal(null);
+        expect(topRef!.find("polygon")[0]?.attr("fill-opacity")).to.equal(0);
+    });
+
     it("should omit depth-shaded symbols when no-iso-depth-shade is set", () => {
         const draw = makeDraw();
         const renderer = new IsometricRenderer();
@@ -1289,5 +1350,79 @@ describe("IsometricRenderer projection presets", () => {
         expect(draw.findOne("#H0L")).to.not.equal(null);
         expect(draw.findOne("#H1R")).to.not.equal(null);
         expect(draw.findOne("#_pieces0")).to.not.equal(null);
+    });
+});
+
+describe("IsometricRenderer scrollBar", () => {
+    it("places the layer scroll bar from areas", () => {
+        const draw = makeDraw();
+        const renderer = new IsometricRenderer();
+        const rep: APRenderRep = {
+            renderer: "isometric",
+            board: {
+                style: "hex-of-hex",
+                minWidth: 1,
+                maxWidth: 1,
+                projection: "shallow",
+            },
+            legend: {},
+            pieces: null,
+            areas: [{
+                type: "scrollBar",
+                position: "left",
+                min: 0,
+                max: 2,
+                current: 2,
+            }],
+        };
+        renderer.render(rep, draw, baseOptions);
+
+        expect(draw.findOne("#_scroll")).to.not.equal(null);
+        const scrollUse = findAmong(draw.find("use"), (u) => useReference(u) === "#_scroll");
+        expect(scrollUse).to.not.equal(undefined);
+    });
+});
+
+describe("IsometricRenderer flood belowGrid", () => {
+    it("draws belowGrid floods after the hex surface stamp", () => {
+        const draw = makeDraw();
+        const renderer = new IsometricRenderer();
+        const rep: APRenderRep = {
+            renderer: "isometric",
+            board: {
+                style: "hex-of-hex",
+                minWidth: 1,
+                maxWidth: 1,
+                projection: "shallow",
+                markers: [{
+                    type: "flood",
+                    colour: "#f0f0f0",
+                    opacity: 1,
+                    belowGrid: true,
+                    points: [{ row: 0, col: 0 }],
+                }],
+            },
+            legend: {},
+            pieces: null,
+        };
+        renderer.render(rep, draw, baseOptions);
+
+        const board = draw.findOne("#board");
+        expect(board).to.not.equal(null);
+        const children = board!.children();
+        const floodIdx = children.findIndex((node) => {
+            const cls = node.attr("class") as string | undefined;
+            return cls !== undefined && cls.includes("aprender-marker-");
+        });
+        const surfaceIdx = children.findIndex((node) => {
+            if (node.type !== "use") {
+                return false;
+            }
+            const href = (node.attr("href") ?? node.attr("xlink:href")) as string | undefined;
+            return href !== undefined && href.includes("_surface_0");
+        });
+        expect(floodIdx).to.be.greaterThan(-1);
+        expect(surfaceIdx).to.be.greaterThan(-1);
+        expect(floodIdx).to.be.greaterThan(surfaceIdx);
     });
 });

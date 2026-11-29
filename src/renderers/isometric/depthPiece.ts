@@ -20,6 +20,12 @@ import {
 import { isMultiFaceCube, isoPieceHeight } from "./stack.js";
 import { effectiveRotatedPiece, generateIsoLintelOrSpacer } from "./pieceSymbols.js";
 import { boardHexOrientation, isSpacerPiece, parseLintelPiece } from "./lintels.js";
+import {
+    applyIsoPieceFaceOpacity,
+    applyIsoPieceFillOpacity,
+    isoPieceOpacity,
+    opacityCacheSuffix,
+} from "./isoPieceOpacity.js";
 
 export type IsoOverlayApplier = (idSymbol: string, pc: IsoPiece, effectiveYaw: number) => void;
 
@@ -51,6 +57,7 @@ const generateDepthShadedSymbol = (opts: {
     const projection = opts.projection ?? ISO_PROJECTION_PRESETS.iso;
     const effPiece = effectiveRotatedPiece(pc.piece, numRotations);
     const effectiveYaw = effectiveCubeYaw(yaw, numRotations * 90);
+    const fillOpacity = isoPieceOpacity(pc);
 
     const finish = (): void => {
         opts.overlayApplier?.(shadedId, pc, effectiveYaw);
@@ -62,11 +69,11 @@ const generateDepthShadedSymbol = (opts: {
         const top = resolveColour(visible.top, "#000") as string;
         const left = resolveColour(visible.left, "#000") as string;
         const right = resolveColour(visible.right, "#000") as string;
-        const faceFills: CubeFaceFills = {
+        const faceFills: CubeFaceFills = applyIsoPieceFaceOpacity({
             top: { color: isoDepthModulate(isoShadeFace(top, "top"), normalizedDepth) },
             left: { color: isoDepthModulate(isoShadeFace(left, "left"), normalizedDepth) },
             right: { color: isoDepthModulate(isoShadeFace(right, "right"), normalizedDepth) },
-        };
+        }, fillOpacity);
         generateCubes({
             rootSvg,
             projection,
@@ -84,9 +91,12 @@ const generateDepthShadedSymbol = (opts: {
         const spacerFill = { color: "transparent" };
         const fills = isSpacerPiece(pc.piece)
             ? { top: spacerFill, left: spacerFill, right: spacerFill }
-            : modulateFaceFills(
-                isoShadeFaces(resolveColour((pc as { colour: string }).colour, "#000") as string),
-                normalizedDepth,
+            : applyIsoPieceFaceOpacity(
+                modulateFaceFills(
+                    isoShadeFaces(resolveColour((pc as { colour: string }).colour, "#000") as string),
+                    normalizedDepth,
+                ),
+                fillOpacity,
             );
         generateIsoLintelOrSpacer({
             rootSvg,
@@ -110,7 +120,7 @@ const generateDepthShadedSymbol = (opts: {
     }
 
     const base = resolveColour(pc.colour, "#000") as string;
-    const fills = modulateFaceFills(isoShadeFaces(base), normalizedDepth);
+    const fills = applyIsoPieceFaceOpacity(modulateFaceFills(isoShadeFaces(base), normalizedDepth), fillOpacity);
 
     if (effPiece === "cube") {
         generateCubes({ rootSvg, projection, heights: [isoPieceHeight(pc)], stroke: pieceStroke, fill: fills.top, faceFills: fills, idSymbol: shadedId });
@@ -124,7 +134,7 @@ const generateDepthShadedSymbol = (opts: {
             projection,
             dims: [resolvePyramidDims(pc)],
             stroke: pieceStroke,
-            fill: { color: base },
+            fill: applyIsoPieceFillOpacity({ color: base }, fillOpacity),
             baseHex: base,
             modulateColor: (colour) => isoDepthModulate(colour, normalizedDepth),
             idSymbol: shadedId,
@@ -167,11 +177,12 @@ export const resolveDepthShadedPieceId = (opts: {
 }): string => {
     const normalizedDepth = depthToNormalized(opts.depth, opts.minDepth, opts.maxDepth);
     const bucket = depthBucketIndex(normalizedDepth);
-    const shadedId = `${opts.pieceId}__db${bucket}`;
+    const pc = opts.legend[opts.glyph];
+    const fillOpacity = pc !== undefined ? isoPieceOpacity(pc) : 1;
+    const shadedId = `${opts.pieceId}__db${bucket}${opacityCacheSuffix(fillOpacity)}`;
     if (opts.rootSvg.findOne(`#${shadedId}`) !== null) {
         return shadedId;
     }
-    const pc = opts.legend[opts.glyph];
     if (pc === undefined) {
         return opts.pieceId;
     }

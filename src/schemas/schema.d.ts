@@ -102,6 +102,10 @@ export type IsoPiece =
       scale?: number;
       top?: IsoFaceGlyphList;
       decor?: IsoFaceDecor;
+      /**
+       * Face fill opacity for this isometric piece (0–1). Strokes and top-face sheet overlays are unaffected. Omitted means fully opaque.
+       */
+      opacity?: number;
     }
   | {
       piece: "cube";
@@ -115,6 +119,10 @@ export type IsoPiece =
        */
       scale?: number;
       decor?: IsoFaceDecor1;
+      /**
+       * Face fill opacity for this isometric piece (0–1). Strokes and top-face sheet overlays are unaffected. Omitted means fully opaque.
+       */
+      opacity?: number;
     };
 /**
  * The types of pieces supported in an isometric legend. Hex lintel entries (lintelp_*, lintelf_*) are generated from src/renderers/isometric/lintels.ts.

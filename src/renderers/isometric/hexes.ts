@@ -8,6 +8,7 @@ import { buildIsoProjectionMatrix, ISO_PROJECTION_PRESETS, IsoProjectionParams, 
 import { CubeFaceFills } from "./cubes.js";
 import { isoShadeProjectedFace } from "./shading.js";
 import { applyIsoAffineMatrix } from "./faceGlyphFit.js";
+import { readFaceFillsOpacity } from "./isoPieceOpacity.js";
 
 export type Hex = {
     transform: Matrix;
@@ -115,6 +116,10 @@ const sideFaceFill = (
     const b = hex.tCorners[(i + 1) % hex.tCorners.length];
     const centroidTop: IPoint = { x: hex.cxTop, y: hex.cyTop };
     const shaded = isoShadeProjectedFace(baseHex, centroidTop, a, b);
+    const opacity = readFaceFillsOpacity(faceFills);
+    if (opacity !== undefined) {
+        return { color: shaded, opacity };
+    }
     return { color: shaded };
 };
 

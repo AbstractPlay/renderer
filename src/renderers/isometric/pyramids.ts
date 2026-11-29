@@ -146,7 +146,11 @@ export const generatePyramids = (opts: {
                         : baseHex,
                 );
                 nested.path(trianglePath(pts))
-                    .fill({ color: shaded })
+                    .fill(
+                        typeof fill.opacity === "number"
+                            ? { color: shaded, opacity: fill.opacity }
+                            : { color: shaded },
+                    )
                     .stroke({ linecap: "round", linejoin: "round", ...stroke });
             }
 

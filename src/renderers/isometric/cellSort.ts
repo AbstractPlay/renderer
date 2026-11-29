@@ -19,6 +19,8 @@ export type IsoCellSortKey = {
     col: number;
 };
 
+/** `belowGrid` floods: tint the cell top after the prism stamp, before footprints/pieces. */
+export const ISO_DRAW_LAYER_MARK_BELOW = 0.5;
 export const ISO_DRAW_LAYER_SURFACE = 0;
 export const ISO_DRAW_LAYER_MARK = 1;
 export const ISO_DRAW_LAYER_FOOTPRINT = 2;

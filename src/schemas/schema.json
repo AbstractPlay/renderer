@@ -1379,6 +1379,12 @@
                         "decor": {
                             "description": "Sheet glyphs on cube faces (`cube` and cube lintels). Keys use intrinsic N/E/S/W + top.",
                             "$ref": "#/$defs/isoFaceDecor"
+                        },
+                        "opacity": {
+                            "description": "Face fill opacity for this isometric piece (0–1). Strokes and top-face sheet overlays are unaffected. Omitted means fully opaque.",
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
                         }
                     },
                     "required": [
@@ -1412,6 +1418,12 @@
                         "decor": {
                             "description": "Sheet glyphs on cube faces. Keys use intrinsic N/E/S/W + top (not screen left/right).",
                             "$ref": "#/$defs/isoFaceDecor"
+                        },
+                        "opacity": {
+                            "description": "Face fill opacity for this isometric piece (0–1). Strokes and top-face sheet overlays are unaffected. Omitted means fully opaque.",
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
                         }
                     },
                     "required": [

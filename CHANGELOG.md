@@ -11,6 +11,7 @@ Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0
 
 ### Added
 
+- **`isoPiece.opacity`:** optional face fill opacity (0–1) on coloured isometric legend entries; strokes and top overlays stay opaque. Depth-shaded defs cache includes an opacity suffix; contact shadows are skipped when opacity &lt; 1.
 - **`piece-thick` (core sheet):** disc token matching **`piece`** with a thicker rim stroke (12.5px) and expanded viewBox so the border is not clipped.
 
 - **Axial hex polymatrix (`polymatrixHex`)** — flat `[q, r, desc]` triples for legend stash icons and hex `polyomino` staging; honeycomb-drawn only. Render flag **`hex-poly-flat`** selects flat-top orientation (default pointy). Export **`isPolymatrixHex`**, **`isPolymatrixHexConnected`**. Playground `niche-polyhex`; sample [niche-polyhex.json](/renderer/samples/niche-polyhex.json).
@@ -32,6 +33,7 @@ Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0
 
 ### Fixed
 
+- **Isometric hex lintels:** `isoPiece.opacity` now applies to projected side faces as well as the top polygon (side fills no longer stay opaque when the top is transparent).
 - **Isometric hex stacks:** lintels and `spaceHex` spacers on `hex-of-hex` again use the same `legend.scale` × `basePcScale` as base hex pieces (Druid-style level-2 stacks).
 - Enter/exit annotation gap under-strokes use resolved board/`backFill` colour (`getBoardFill`) instead of default white `colourContext`.
 

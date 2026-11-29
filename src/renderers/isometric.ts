@@ -4,7 +4,7 @@ import { attachMarkerPulse } from "../common/markerPulse.js";
 import { GridPoints, IPoint, IPolyCircle, IPolyPolygon, Poly } from "../grids/_base.js";
 import { AnnotationBasic, APRenderRep, AreaKey, Colourfuncs, IsoPiece, MarkerEdge, RowCol } from "../schemas/schema.js";
 import { IRendererOptionsIn, RendererBase } from "./_base.js";
-import { circle2poly, deg2rad } from "../common/plotting.js";
+import { circle2poly, deg2rad, offsetPolygon } from "../common/plotting.js";
 import { Matrix } from "transformation-matrix-js";
 import { generateCubes, CubeFaceFills } from "./isometric/cubes.js";
 import { effectiveCubeYaw, permuteCubeFacesForProjection, snapRotationToQuarterTurns } from "./isometric/cubeOrientation.js";
@@ -13,7 +13,7 @@ import { generateCones } from "./isometric/cones.js";
 import { generateHexes } from "./isometric/hexes.js";
 import { generatePyramids } from "./isometric/pyramids.js";
 import { resolvePyramidDims, isPyramidPiece } from "./isometric/pyramidDims.js";
-import { cellBaseSortKey, compareCellSortKeys, compareDrawTaskSortKeys, computeCellSortKey, ISO_DRAW_LAYER_ANNOTATION, ISO_DRAW_LAYER_EDGE, ISO_DRAW_LAYER_FOOTPRINT, ISO_DRAW_LAYER_MARK, ISO_DRAW_LAYER_PIECE, ISO_DRAW_LAYER_SURFACE, IsoCellSortKey } from "./isometric/cellSort.js";
+import { cellBaseSortKey, compareCellSortKeys, compareDrawTaskSortKeys, computeCellSortKey, ISO_DRAW_LAYER_ANNOTATION, ISO_DRAW_LAYER_EDGE, ISO_DRAW_LAYER_FOOTPRINT, ISO_DRAW_LAYER_MARK, ISO_DRAW_LAYER_MARK_BELOW, ISO_DRAW_LAYER_PIECE, ISO_DRAW_LAYER_SURFACE, ISO_SORT_EPSILON, IsoCellSortKey } from "./isometric/cellSort.js";
 import { resolveDepthShadedPieceId } from "./isometric/depthPiece.js";
 import { applyIsoPieceOverlays } from "./isometric/isoOverlayApply.js";
 import { collectIsoOverlayGlyphs, assertIsoOverlayValid, isIsoLegendPiece } from "./isometric/isoOverlayPiece.js";
@@ -25,6 +25,11 @@ import { buildIsoProjectionMatrix, isoLabelTransform, mapBoardToScreen, projecte
 import { isoShadeFace, isoShadeFaces, IsoFaceFills } from "./isometric/shading.js";
 import { ensureIsoContactBlurFilter, isoContactShadow } from "./isometric/shadow.js";
 import { glyphViewBoxSquareDrawSize, isoSymbolDimensions, isoSymbolPlacement } from "./isometric/symbolPlacement.js";
+import {
+    applyIsoPieceFaceOpacity,
+    applyIsoPieceFillOpacity,
+    isoPieceOpacity,
+} from "./isometric/isoPieceOpacity.js";
 import { IsoPiecesGrid, isMultiFaceCube, isoPieceHeight, parseStackEntry } from "./isometric/stack.js";
 import { effectiveRotatedPiece, generateIsoLintelOrSpacer, isoBoardPieceScale } from "./isometric/pieceSymbols.js";
 import { boardHexOrientation, isSpacerPiece, parseLintelPiece } from "./isometric/lintels.js";
@@ -52,6 +57,8 @@ interface ITarget {
 type IsoLegend = {[k: string]: IsoPiece};
 
 const PIECE_STROKE_MULTIPLIER = 2;
+/** Below-grid iso flood inset as a fraction of `board.strokeWeight` (trim scales with grid line weight). */
+const ISO_FLOOD_BELOW_INSET_PER_STROKE = 0.06;
 
 const toFaceFillsData = (fills: IsoFaceFills): CubeFaceFills => ({
     top: { color: fills.top },
@@ -175,7 +182,8 @@ export class IsometricRenderer extends RendererBase {
             strokeOpacity = this.json.board.strokeOpacity;
         }
         const surfaceStrokeWeight = strokeWeight;
-        const pieceStrokeWeight = strokeWeight * PIECE_STROKE_MULTIPLIER;
+        /** Board `strokeWeight` is for terrain/grid only; piece outlines stay at the standard iso weight. */
+        const pieceStrokeWeight = PIECE_STROKE_MULTIPLIER;
         const surfaceStroke: StrokeData = {width: surfaceStrokeWeight, color: strokeColour, opacity: strokeOpacity};
         const pieceStroke: StrokeData = {width: pieceStrokeWeight, color: strokeColour, opacity: strokeOpacity};
 
@@ -350,18 +358,12 @@ export class IsometricRenderer extends RendererBase {
                 const baseKey = cellBaseSortKey(entry, isoProjection);
                 const surfacePlacement = isoSymbolPlacement(this.cellsize, entry.x, entry.y, cell, 1);
                 const anchorYAfterSurface = surfacePlacement.anchorY;
-                const yLift = Math.abs(entry.yOrig - anchorYAfterSurface);
                 const groundDepth = projectedCellDepth({ x: entry.x, y: entry.y }, isoProjection);
 
                 drawTasks.push({
                     sortKey: { ...baseKey, depth: groundDepth, layer: ISO_DRAW_LAYER_SURFACE, topY: anchorYAfterSurface },
                     draw: () => {
-                        entry.y = anchorYAfterSurface;
-                        if (entry.poly.type === "poly") {
-                            entry.poly.points = entry.poly.points.map(pt => ({ ...pt, y: pt.y - yLift }));
-                        } else if (entry.poly.type === "circle") {
-                            entry.poly.cy = entry.poly.cy - yLift;
-                        }
+                        this.alignEntryPolyToSurface(entry, anchorYAfterSurface);
                         const used = board.use(cell).move(surfacePlacement.newx, surfacePlacement.newy).size(surfacePlacement.newWidth, surfacePlacement.newHeight);
                         if (this.options.boardClick !== undefined) {
                             used.click((e: Event) => { this.options.boardClick!(entry.row, entry.col, ""); e.stopPropagation(); });
@@ -372,9 +374,18 @@ export class IsometricRenderer extends RendererBase {
                 });
 
                 drawTasks.push({
+                    sortKey: { ...baseKey, depth: groundDepth, layer: ISO_DRAW_LAYER_MARK_BELOW, topY: anchorYAfterSurface },
+                    draw: () => {
+                        this.alignEntryPolyToSurface(entry, anchorYAfterSurface);
+                        this.isoMark(board, entry, tFinal, true);
+                    },
+                });
+
+                drawTasks.push({
                     sortKey: { ...baseKey, depth: groundDepth, layer: ISO_DRAW_LAYER_MARK, topY: anchorYAfterSurface },
                     draw: () => {
-                        this.isoMark(board, entry, tFinal);
+                        this.alignEntryPolyToSurface(entry, anchorYAfterSurface);
+                        this.isoMark(board, entry, tFinal, false);
                         if (this.options.showAnnotations) {
                             this.preAnnotate(board, entry);
                         }
@@ -449,8 +460,15 @@ export class IsometricRenderer extends RendererBase {
                             draw: () => {
                                 entry.y = pieceTopY;
                                 if (!this.json!.options?.includes("no-piece-shadow") && idx === 0) {
-                                    const dyBottom = parseFloat(pieceSymbol.attr("data-dy-bottom") as string);
-                                    isoContactShadow(board, piecePlacement, dyBottom);
+                                    const pc = legend?.[glyph];
+                                    const shadowOk =
+                                        pc === undefined
+                                        || !isIsoLegendPiece(pc)
+                                        || isoPieceOpacity(pc) >= 1;
+                                    if (shadowOk) {
+                                        const dyBottom = parseFloat(pieceSymbol.attr("data-dy-bottom") as string);
+                                        isoContactShadow(board, piecePlacement, dyBottom);
+                                    }
                                 }
                                 const used = board.use(pieceSymbol).move(piecePlacement.newx, piecePlacement.newy).size(piecePlacement.newWidth, piecePlacement.newHeight);
                                 if ( (this.options.boardClick !== undefined) && (! this.json!.options?.includes("no-piece-click")) ) {
@@ -516,21 +534,18 @@ export class IsometricRenderer extends RendererBase {
                     throw new Error(`Could not find the requested surface of height ${idHeight}.`);
                 }
                 const surfacePlacement = isoSymbolPlacement(this.cellsize, entry.x, entry.y, cell, 1);
-                entry.y = surfacePlacement.anchorY;
+                const anchorY = surfacePlacement.anchorY;
+                this.alignEntryPolyToSurface(entry, anchorY);
+                entry.y = anchorY;
                 const used = board.use(cell).move(surfacePlacement.newx, surfacePlacement.newy).size(surfacePlacement.newWidth, surfacePlacement.newHeight);
                 if (this.options.boardClick !== undefined) {
                     used.click((e: Event) => { this.options.boardClick!(entry.row, entry.col, ""); e.stopPropagation(); });
                 } else {
                     used.attr({ "pointer-events": "none" });
                 }
-                if (entry.poly.type === "poly") {
-                    const newpts: IPoint[] = entry.poly.points.map(pt => ({ ...pt, y: pt.y - Math.abs(entry.yOrig - entry.y) }));
-                    entry.poly.points = newpts;
-                } else if (entry.poly.type === "circle") {
-                    entry.poly.cy = entry.poly.cy - Math.abs(entry.yOrig - entry.y);
-                }
 
-                this.isoMark(board, entry, tFinal);
+                this.isoMark(board, entry, tFinal, true);
+                this.isoMark(board, entry, tFinal, false);
 
                 if (this.options.showAnnotations) {
                     this.preAnnotate(board, entry);
@@ -598,8 +613,15 @@ export class IsometricRenderer extends RendererBase {
                         const piecePlacement = isoSymbolPlacement(this.cellsize, entry.x, entry.y, piece, pcScale);
                         entry.y = piecePlacement.anchorY;
                         if (!this.json.options?.includes("no-piece-shadow") && idx === 0) {
-                            const dyBottom = parseFloat(piece.attr("data-dy-bottom") as string);
-                            isoContactShadow(board, piecePlacement, dyBottom);
+                            const pc = legend?.[glyph];
+                            const shadowOk =
+                                pc === undefined
+                                || !isIsoLegendPiece(pc)
+                                || isoPieceOpacity(pc) >= 1;
+                            if (shadowOk) {
+                                const dyBottom = parseFloat(piece.attr("data-dy-bottom") as string);
+                                isoContactShadow(board, piecePlacement, dyBottom);
+                            }
                         }
                         const used = board.use(piece).move(piecePlacement.newx, piecePlacement.newy).size(piecePlacement.newWidth, piecePlacement.newHeight);
                         if ( (this.options.boardClick !== undefined) && (! this.json!.options?.includes("no-piece-click")) ) {
@@ -651,6 +673,9 @@ export class IsometricRenderer extends RendererBase {
 
         // key
         this.placeKey(layoutBox, undefined, {padding: 0});
+
+        // scrollBar
+        this.placeScroll(layoutBox);
 
         if (!backfilled) {
             this.backFill(boardFill);
@@ -1339,7 +1364,40 @@ export class IsometricRenderer extends RendererBase {
         }
     }
 
-    private isoMark(group: SVGG, entry: PointEntry, transform: Matrix): void {
+    private alignEntryPolyToSurface(entry: PointEntry, anchorY: number): void {
+        const yLift = Math.abs(entry.yOrig - anchorY);
+        if (Math.abs(entry.y - anchorY) < ISO_SORT_EPSILON) {
+            return;
+        }
+        entry.y = anchorY;
+        if (entry.poly.type === "poly") {
+            entry.poly.points = entry.poly.points.map((pt) => ({ ...pt, y: pt.y - yLift }));
+        } else if (entry.poly.type === "circle") {
+            entry.poly.cy = entry.poly.cy - yLift;
+        }
+    }
+
+    private isoMarkerIncluded(
+        marker: { type: string; belowGrid?: boolean },
+        boardStyle: string,
+        preGridLines: boolean,
+    ): boolean {
+        if (marker.type !== "dots" && marker.type !== "flood" && marker.type !== "shading" && marker.type !== "halo") {
+            return false;
+        }
+        let belowGrid: boolean | undefined;
+        if (marker.type === "flood" && marker.belowGrid === undefined) {
+            belowGrid = boardStyle !== "eleven";
+        } else if ("belowGrid" in marker) {
+            belowGrid = marker.belowGrid;
+        }
+        if (preGridLines) {
+            return belowGrid === true || marker.type === "halo";
+        }
+        return belowGrid === undefined || belowGrid === false;
+    }
+
+    private isoMark(group: SVGG, entry: PointEntry, transform: Matrix, preGridLines: boolean): void {
         if ( (this.json === undefined) || (this.rootSvg === undefined) ) {
             throw new Error("Object in an invalid state!");
         }
@@ -1348,6 +1406,7 @@ export class IsometricRenderer extends RendererBase {
             if ( (! ("style" in this.json.board)) || (this.json.board.style === undefined) ) {
                 throw new Error("This `markBoard` function only works with renderers that include a `style` property.");
             }
+            const boardStyle = this.json.board.style;
 
             let baseStroke = 1;
             // let baseColour = this.options.colourContext.strokes;
@@ -1363,6 +1422,9 @@ export class IsometricRenderer extends RendererBase {
             }
 
             for (const marker of this.json.board.markers) {
+                if (!this.isoMarkerIncluded(marker, boardStyle, preGridLines)) {
+                    continue;
+                }
                 const cloned = {...marker};
                 if ("points" in cloned) {
                     // @ts-expect-error (cloned is only used to generate UUID)
@@ -1416,16 +1478,22 @@ export class IsometricRenderer extends RendererBase {
                     if ( ("opacity" in marker) && (marker.opacity !== undefined) ) {
                         opacity = marker.opacity;
                     }
-                    let floodEle: SVGCircle|SVGPolygon|SVGPath|undefined;
+                    const floodInset = preGridLines ? -baseStroke * ISO_FLOOD_BELOW_INSET_PER_STROKE : 0;
+                    let floodEle: SVGCircle|SVGPolygon|SVGPath| undefined;
                     const cell = entry.poly;
                     // the following eslint and ts exceptions are due to poor SVGjs typing
                     switch (cell.type) {
-                        case "circle":
-                            floodEle = group.circle(cell.r * 2).addClass(`aprender-marker-${x2uid(cloned)}`).stroke({color: "none", width: baseStroke}).center(cell.cx, cell.cy).attr({ 'pointer-events': 'none' });
+                        case "circle": {
+                            const r = Math.max(1, cell.r + floodInset);
+                            floodEle = group.circle(r * 2).addClass(`aprender-marker-${x2uid(cloned)}`).stroke({color: "none", width: baseStroke}).center(cell.cx, cell.cy).attr({ 'pointer-events': 'none' });
                             break;
-                        case "poly":
-                            floodEle = group.polygon(cell.points.map(pt => `${pt.x},${pt.y}`).join(" ")).addClass(`aprender-marker-${x2uid(cloned)}`).stroke({color: "none", width: baseStroke, linecap: "round", linejoin: "round"}).attr({ 'pointer-events': 'none' });
+                        }
+                        case "poly": {
+                            const pts =
+                                floodInset < 0 ? offsetPolygon(cell.points, floodInset) : cell.points;
+                            floodEle = group.polygon(pts.map((pt) => `${pt.x},${pt.y}`).join(" ")).addClass(`aprender-marker-${x2uid(cloned)}`).stroke({color: "none", width: baseStroke, linecap: "round", linejoin: "round"}).attr({ 'pointer-events': 'none' });
                             break;
+                        }
                         case "path":
                             floodEle = group.path(cell.path).addClass(`aprender-marker-${x2uid(cloned)}`).stroke({color: "none", width: baseStroke, linecap: "round", linejoin: "round"}).attr({ 'pointer-events': 'none' });
                             break;
@@ -1513,6 +1581,7 @@ export class IsometricRenderer extends RendererBase {
             }
             const effPiece = effectiveRotatedPiece(pc.piece, numRotations);
 
+            const fillOpacity = isoPieceOpacity(pc);
             if (isMultiFaceCube(pc)) {
                 for (let y = 0; y < 4; y++) {
                     const visible = permuteCubeFacesForProjection(pc.faces, y, isoProjection);
@@ -1520,17 +1589,18 @@ export class IsometricRenderer extends RendererBase {
                     const left = this.resolveColour(visible.left, "#000") as string;
                     const right = this.resolveColour(visible.right, "#000") as string;
                     const idSymbol = `${key}__y${y}`;
+                    const faceFills = applyIsoPieceFaceOpacity({
+                        top: {color: isoShadeFace(top, "top")},
+                        left: {color: isoShadeFace(left, "left")},
+                        right: {color: isoShadeFace(right, "right")},
+                    }, fillOpacity);
                     generateCubes({
                         rootSvg: this.rootSvg,
                         projection: isoProjection,
                         heights: [isoPieceHeight(pc)],
                         stroke: pieceStroke,
-                        fill: {color: isoShadeFace(top, "top")},
-                        faceFills: {
-                            top: {color: isoShadeFace(top, "top")},
-                            left: {color: isoShadeFace(left, "left")},
-                            right: {color: isoShadeFace(right, "right")},
-                        },
+                        fill: faceFills.top,
+                        faceFills,
                         idSymbol,
                     });
                     this.finishLegendPieceOverlays(idSymbol, pc, pc.piece, y, numRotations, faceComposer, isoProjection);
@@ -1542,7 +1612,10 @@ export class IsometricRenderer extends RendererBase {
                 const spacerFill = { color: "transparent" };
                 const fills = isSpacerPiece(pc.piece)
                     ? { top: spacerFill, left: spacerFill, right: spacerFill }
-                    : toFaceFillsData(isoShadeFaces(this.resolveColour((pc as { colour: string }).colour, "#000") as string));
+                    : applyIsoPieceFaceOpacity(
+                        toFaceFillsData(isoShadeFaces(this.resolveColour((pc as { colour: string }).colour, "#000") as string)),
+                        fillOpacity,
+                    );
                 generateIsoLintelOrSpacer({
                     rootSvg: this.rootSvg,
                     piece: pc.piece,
@@ -1560,15 +1633,24 @@ export class IsometricRenderer extends RendererBase {
             } else if (!("colour" in pc)) {
                 throw new Error(`Legend entry "${key}" is missing colour.`);
             } else if (effPiece === "cube") {
-                const fills = toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string));
+                const fills = applyIsoPieceFaceOpacity(
+                    toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string)),
+                    fillOpacity,
+                );
                 generateCubes({rootSvg: this.rootSvg, projection: isoProjection, heights: [isoPieceHeight(pc)], stroke: pieceStroke, fill: fills.top, faceFills: fills, idSymbol: key});
                 this.finishLegendPieceOverlays(key, pc, effPiece, 0, numRotations, faceComposer, isoProjection);
             } else if (effPiece === "cylinder") {
-                const fills = toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string));
+                const fills = applyIsoPieceFaceOpacity(
+                    toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string)),
+                    fillOpacity,
+                );
                 generateCylinders({rootSvg: this.rootSvg, projection: isoProjection, heights: [isoPieceHeight(pc)], stroke: pieceStroke, fill: fills.top, faceFills: fills, idSymbol: key});
                 this.finishLegendPieceOverlays(key, pc, effPiece, 0, numRotations, faceComposer, isoProjection);
             } else if (effPiece === "cone") {
-                const fills = toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string));
+                const fills = applyIsoPieceFaceOpacity(
+                    toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string)),
+                    fillOpacity,
+                );
                 generateCones({rootSvg: this.rootSvg, projection: isoProjection, heights: [isoPieceHeight(pc)], stroke: pieceStroke, fill: fills.top, faceFills: fills, idSymbol: key});
             } else if (effPiece === "pyramid" && isPyramidPiece(pc)) {
                 const base = this.resolveColour(pc.colour, "#000") as string;
@@ -1577,12 +1659,15 @@ export class IsometricRenderer extends RendererBase {
                     projection: isoProjection,
                     dims: [resolvePyramidDims(pc)],
                     stroke: pieceStroke,
-                    fill: { color: base },
+                    fill: applyIsoPieceFillOpacity({ color: base }, fillOpacity),
                     baseHex: base,
                     idSymbol: key,
                 });
             } else if (effPiece === "hexp" || effPiece === "hexf") {
-                const fills = toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string));
+                const fills = applyIsoPieceFaceOpacity(
+                    toFaceFillsData(isoShadeFaces(this.resolveColour(pc.colour, "#000") as string)),
+                    fillOpacity,
+                );
                 generateHexes({rootSvg: this.rootSvg, projection: isoProjection, heights: [isoPieceHeight(pc)], stroke: pieceStroke, fill: fills.top, faceFills: fills, idSymbol: key, orientation: boardHexOrientation(numRotations)});
                 this.finishLegendPieceOverlays(key, pc, effPiece, 0, numRotations, faceComposer, isoProjection);
             } else {
