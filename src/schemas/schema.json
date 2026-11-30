@@ -2157,6 +2157,11 @@
                 },
                 "scale": {
                     "$ref": "#/$defs/areaLayoutScale"
+                },
+                "rotateWithBoard": {
+                    "description": "When true (default), the polyomino staging preview rotates with the board view so placement matches the playfield. When false, the preview keeps its authored orientation. Does not affect `pieces` hand areas or legend polymatrix icons.",
+                    "type": "boolean",
+                    "default": true
                 }
             },
             "required": [

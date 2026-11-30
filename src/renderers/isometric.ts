@@ -21,7 +21,7 @@ import { IsoFaceGlyphComposer } from "./isometric/faceOverlays.js";
 import { isoCellFootprint } from "./isometric/footprint.js";
 import { parseIsoPiecesString } from "./isometric/piecesGrid.js";
 import { activeEdgeSides, collectEdgeMarkerSegments, EdgeSide, isoEdgeLabelOutset } from "./isometric/edgeMarkers.js";
-import { buildIsoProjectionMatrix, isoLabelTransform, mapBoardToScreen, projectedCellDepth, resolveIsoProjection, usesLayeredCellDraw } from "./isometric/projection.js";
+import { buildIsoProjectionMatrix, isoLabelTransform, isoProjectionCacheSuffix, mapBoardToScreen, projectedCellDepth, resolveIsoProjection, usesLayeredCellDraw } from "./isometric/projection.js";
 import { isoShadeFace, isoShadeFaces, IsoFaceFills } from "./isometric/shading.js";
 import { ensureIsoContactBlurFilter, isoContactShadow } from "./isometric/shadow.js";
 import { glyphViewBoxSquareDrawSize, isoSymbolDimensions, isoSymbolPlacement } from "./isometric/symbolPlacement.js";
@@ -36,6 +36,20 @@ import { boardHexOrientation, isSpacerPiece, parseLintelPiece } from "./isometri
 import { x2uid } from "../common/glyph2uid.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
 import { renderPolyominoAreas } from "./polyominoAreas.js";
+import {
+    isPolymatrixHex,
+    polymatrixHexCellGeometries,
+    polymatrixHexChainedExteriorPaths,
+    polymatrixHexExteriorSegments,
+    polymatrixHexExteriorStrokeWidth,
+    polymatrixHexLayoutBox,
+    polymatrixHexOccupied,
+    type PolymatrixMatrix,
+} from "../common/polymatrixHex.js";
+import type { ExteriorSegment } from "../common/polyhexGeometry.js";
+import { POLYHEX_ICON_STROKE_PAD } from "../common/polyhexGeometry.js";
+import type { PolymatrixHex } from "../schemas/schema.js";
+import { applyIsoAffineMatrix, multiplyIsoAffine } from "./isometric/faceGlyphFit.js";
 import { Orientation } from "honeycomb-grid";
 import { hexOfCir, hexOfHex, squares } from "../boards/index.js";
 
@@ -73,6 +87,14 @@ const toFaceFillsData = (fills: IsoFaceFills): CubeFaceFills => ({
 export class IsometricRenderer extends RendererBase {
 
     public static readonly rendererName: string = "isometric";
+
+    /** Set during full board render for polyomino staging preview (projection + view rotation). */
+    public stagingIsoProjection: ReturnType<typeof resolveIsoProjection> | undefined;
+
+    public stagingBoardViewRotationDeg = 0;
+
+    public stagingNumRotations = 0;
+
     constructor() {
         super();
     }
@@ -194,6 +216,9 @@ export class IsometricRenderer extends RendererBase {
                 ? this.json.board.projection
                 : "iso",
         );
+        this.stagingIsoProjection = isoProjection;
+        this.stagingBoardViewRotationDeg = boardRotation;
+        this.stagingNumRotations = numRotations;
         const tFinal = buildIsoProjectionMatrix(isoProjection);
         // "isometricize" the points and polys
         gridPoints = gridPoints.map(row => row = row.map(pt => tFinal.applyToPoint(pt.x, pt.y)));
@@ -1721,6 +1746,225 @@ export class IsometricRenderer extends RendererBase {
         this.rootSvg.use(piece)
             .move((this.cellsize - drawW) / 2, (this.cellsize - drawH) / 2)
             .size(drawW, drawH);
+    }
+
+    protected shouldInlinePolyominoStagingPreview(matrix: PolymatrixMatrix): boolean {
+        return isPolymatrixHex(matrix);
+    }
+
+    protected buildPolyominoStagingPreview(
+        svg: Svg,
+        matrix: PolymatrixMatrix,
+        opts: { divided?: boolean; tlmark?: boolean; rotateWithBoard?: boolean } = {},
+    ): { width: number; height: number } {
+        if (isPolymatrixHex(matrix)) {
+            return this.buildIsometricHexPolyominoStagingPreview(svg, matrix, opts);
+        }
+        this.buildPolymatrix(svg, matrix, opts);
+        const preview = this.polymatrixPixelSize(matrix);
+        svg.viewbox(0, 0, preview.width, preview.height);
+        return preview;
+    }
+
+    /** Affine for flat cluster → board view rotation → iso projection (staging preview). */
+    private stagingHexFlatToProjectedTransform(
+        boardViewRotationDeg: number,
+        pivotX: number,
+        pivotY: number,
+        isoProjection: ReturnType<typeof resolveIsoProjection>,
+        rotateWithBoard: boolean,
+    ): Matrix {
+        let transform = new Matrix();
+        if (rotateWithBoard && boardViewRotationDeg !== 0) {
+            transform = transform
+                .translate(pivotX, pivotY)
+                .rotate(deg2rad(boardViewRotationDeg))
+                .translate(-pivotX, -pivotY);
+        }
+        return multiplyIsoAffine(buildIsoProjectionMatrix(isoProjection), transform);
+    }
+
+    /** Upper singular value of the flat→projected linear map (stroke width scales with this). */
+    private stagingHexLinearScale(transform: Matrix): number {
+        const { a, b, c, d } = transform as Matrix & { a: number; b: number; c: number; d: number };
+        const trace = a * a + b * b + c * c + d * d;
+        const det = Math.abs(a * d - b * c);
+        const top = (trace + Math.sqrt(Math.max(0, trace * trace - 4 * det * det))) / 2;
+        return Math.sqrt(Math.max(0, top));
+    }
+
+    /** Exterior stroke uses miter joins; tips can sit past path vertices (~√2× stroke at 90° joins). */
+    private stagingHexProjectedStrokeInflate(exteriorStrokeW: number, transform: Matrix): number {
+        const projectedStroke = exteriorStrokeW * this.stagingHexLinearScale(transform);
+        return projectedStroke * (4 + Math.SQRT2) + POLYHEX_ICON_STROKE_PAD * 2;
+    }
+
+    private stagingHexParsePathPoints(d: string): IPoint[] {
+        const tokens = d.match(/[MLZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi);
+        if (tokens === null) {
+            return [];
+        }
+        const out: IPoint[] = [];
+        let i = 0;
+        while (i < tokens.length) {
+            const t = tokens[i]!;
+            if (t === "M" || t === "L") {
+                i += 1;
+                const x = Number(tokens[i]);
+                const y = Number(tokens[i + 1]);
+                if (Number.isFinite(x) && Number.isFinite(y)) {
+                    out.push({ x, y });
+                }
+                i += 2;
+            } else if (t === "Z" || t === "z") {
+                i += 1;
+            } else {
+                const x = Number(t);
+                const y = Number(tokens[i + 1]);
+                if (Number.isFinite(x) && Number.isFinite(y)) {
+                    out.push({ x, y });
+                }
+                i += 2;
+            }
+        }
+        return out;
+    }
+
+    private stagingHexProjectedBounds(
+        transform: Matrix,
+        geoms: ReturnType<typeof polymatrixHexCellGeometries>,
+        layoutMinX: number,
+        layoutMinY: number,
+        strokeInflate: number,
+        exteriorSegments: ExteriorSegment[] = [],
+        flatPathPoints: IPoint[] = [],
+        glyphInkHalf: number,
+        matrix: PolymatrixHex,
+        legend: APRenderRep["legend"],
+    ): { minX: number; minY: number; maxX: number; maxY: number } {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        const include = (x: number, y: number): void => {
+            const p = transform.applyToPoint(x, y);
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
+        };
+        for (const g of geoms) {
+            for (const p of g.pts) {
+                include(p.x - layoutMinX, p.y - layoutMinY);
+            }
+        }
+        if (legend !== undefined) {
+            for (const { q, r, cell } of polymatrixHexOccupied(matrix, legend)) {
+                if (cell.glyphs.length === 0) {
+                    continue;
+                }
+                const geom = geoms.find((g) => g.q === q && g.r === r);
+                if (geom === undefined) {
+                    continue;
+                }
+                const lx = geom.cx - layoutMinX;
+                const ly = geom.cy - layoutMinY;
+                include(lx - glyphInkHalf, ly - glyphInkHalf);
+                include(lx + glyphInkHalf, ly - glyphInkHalf);
+                include(lx + glyphInkHalf, ly + glyphInkHalf);
+                include(lx - glyphInkHalf, ly + glyphInkHalf);
+            }
+        }
+        for (const seg of exteriorSegments) {
+            include(seg.a.x - layoutMinX, seg.a.y - layoutMinY);
+            include(seg.b.x - layoutMinX, seg.b.y - layoutMinY);
+        }
+        for (const p of flatPathPoints) {
+            include(p.x, p.y);
+        }
+        if (!Number.isFinite(minX)) {
+            return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+        }
+        return {
+            minX: minX - strokeInflate,
+            minY: minY - strokeInflate,
+            maxX: maxX + strokeInflate,
+            maxY: maxY + strokeInflate,
+        };
+    }
+
+    /** Flat honeycomb cluster, then board view rotation and projection (polyomino staging only). */
+    private buildIsometricHexPolyominoStagingPreview(
+        svg: Svg,
+        matrix: PolymatrixHex,
+        opts: { divided?: boolean; tlmark?: boolean; rotateWithBoard?: boolean },
+    ): { width: number; height: number } {
+        const isoProjection = this.stagingIsoProjection;
+        if (isoProjection === undefined) {
+            throw new Error("Isometric staging projection is not initialized.");
+        }
+        const flat = this.flatHexPolys();
+        const layout = polymatrixHexLayoutBox(matrix, this.cellsize, flat);
+        const { minX: layoutMinX, minY: layoutMinY } = layout;
+        const geoms = polymatrixHexCellGeometries(matrix, this.cellsize, flat);
+        const cx = layout.width / 2;
+        const cy = layout.height / 2;
+
+        const stage = svg.group().attr("data-staging-flat", "true");
+        const flatLayer = stage.nested().viewbox(0, 0, layout.width, layout.height).attr("overflow", "visible");
+        this.buildPolyHex(flatLayer, matrix, {
+            divided: opts.divided,
+            tlmark: opts.tlmark,
+        });
+
+        const rotateWithBoard = opts.rotateWithBoard ?? true;
+        const boardRot = rotateWithBoard ? this.stagingBoardViewRotationDeg : 0;
+
+        svg.attr("data-staging-projection", isoProjectionCacheSuffix(isoProjection));
+
+        const exteriorStrokeW = polymatrixHexExteriorStrokeWidth(
+            matrix,
+            layout,
+            this.cellsize,
+            this.polymatrixEdgeStroke().width,
+        );
+        const transform = this.stagingHexFlatToProjectedTransform(boardRot, cx, cy, isoProjection, rotateWithBoard);
+        const projectedStroke = exteriorStrokeW * this.stagingHexLinearScale(transform);
+        const edgePad = POLYHEX_ICON_STROKE_PAD + projectedStroke * 0.5;
+        const strokeInflate = this.stagingHexProjectedStrokeInflate(exteriorStrokeW, transform);
+        const glyphInkHalf = this.cellsize * 0.45 / 2 + POLYHEX_ICON_STROKE_PAD + projectedStroke * 0.5;
+        const exteriorSegments = polymatrixHexExteriorSegments(matrix, this.cellsize, flat);
+        const flatPathPoints = polymatrixHexChainedExteriorPaths(matrix, this.cellsize, flat, layoutMinX, layoutMinY).flatMap(
+            (d) => this.stagingHexParsePathPoints(d),
+        );
+
+        const bounds = this.stagingHexProjectedBounds(
+            transform,
+            geoms,
+            layoutMinX,
+            layoutMinY,
+            strokeInflate,
+            exteriorSegments,
+            flatPathPoints,
+            glyphInkHalf,
+            matrix,
+            this.json?.legend,
+        );
+        const contentW = bounds.maxX - bounds.minX;
+        const contentH = bounds.maxY - bounds.minY;
+        let frameSize = Math.max(contentW, contentH) + edgePad * 2;
+        if (frameSize <= 0) {
+            frameSize = Math.max(layout.width, layout.height) + edgePad * 2;
+        }
+        const norm = new Matrix().translate(
+            (frameSize - contentW) / 2 - bounds.minX,
+            (frameSize - contentH) / 2 - bounds.minY,
+        );
+        const final = multiplyIsoAffine(norm, transform);
+        applyIsoAffineMatrix(stage, final);
+
+        svg.viewbox(0, 0, frameSize, frameSize).attr("overflow", "visible");
+        return { width: frameSize, height: frameSize };
     }
 
     protected piecesArea(box: import("@svgdotjs/svg.js").Box, opts?: {padding?: number, canvas?: import("@svgdotjs/svg.js").Svg}): {newY: number|undefined; width: number|undefined} {

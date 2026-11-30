@@ -139,7 +139,7 @@ export function renderPolyominoAreas(
             const lattice = polyominoAreaLattice(polyArea, this);
             const iconOrder =
                 lattice === "hex" ? (["ccw", "cw", "cancel"] as const) : (["ccw", "cw", "flipx", "flipy", "cancel"] as const);
-            const numRows = 5;
+            const numRows = lattice === "hex" ? 3 : 5;
             const desiredWidth = lattice === "hex" ? 3 : 5;
             const textHeight = (this.cellsize / 3) * dial;
             const cellsize = this.cellsize * dial;
@@ -148,8 +148,17 @@ export function renderPolyominoAreas(
             const polyLabelFill = this.options.colourContext.strokes;
             const polyLabelMeasure = measureAreaTitle(this.rootSvg, polyLabelText, textHeight, polyLabelFill);
             const polyTitleBand = areaTitleBand(polyLabelMeasure.height, textHeight);
-            const areaHeight = polyTitleBand + cellsize * numRows;
-            const nested = this.rootSvg.nested().id(`_polyomino${iArea}`).size(areaWidth + 2, areaHeight + 2).viewbox(-1 - 5, -1, areaWidth + 2 + 10, areaHeight + 2);
+            const previewRows = lattice === "hex" ? 2 : numRows - 1;
+            const areaHeight = polyTitleBand + cellsize * (1 + previewRows);
+            const hexInlineStaging = lattice === "hex" && this.shouldInlinePolyominoStagingPreview(area.matrix);
+            const nested = this.rootSvg
+                .nested()
+                .id(`_polyomino${iArea}`)
+                .size(areaWidth + 2, areaHeight + 2)
+                .viewbox(-1 - 5, -1, areaWidth + 2 + 10, areaHeight + 2);
+            if (hexInlineStaging) {
+                nested.attr("overflow", "visible");
+            }
             if ("background" in area && area.background !== undefined) {
                 // @ts-expect-error SVGjs fill typing vs resolveMarkerFill union
                 nested.rect(areaWidth, areaHeight).fill(this.resolveMarkerFill(area.background, 1));
@@ -178,32 +187,55 @@ export function renderPolyominoAreas(
                     });
                 }
             }
-            const uid = x2uid(area.matrix);
-            const preview = this.polymatrixPixelSize(area.matrix);
-            const poly = this.rootSvg.defs()
-                .nested()
-                .id(`_polyomino-area-${uid}`)
-                .viewbox(0, 0, preview.width, preview.height)
-                .attr("overflow", "visible");
-            this.buildPolymatrix(poly, area.matrix, {
+            const rotateWithBoard = polyArea.rotateWithBoard ?? true;
+            const previewOpts = {
                 divided: true,
                 tlmark: !polymatrixHasCellGlyphs(area.matrix),
-            });
+                rotateWithBoard,
+            };
             const previewBoxW = areaWidth;
-            const previewBoxH = cellsize * (numRows - 1);
-            const previewScale =
-                lattice === "hex"
-                    ? Math.min(previewBoxW / preview.width, previewBoxH / preview.height)
-                    : undefined;
-            if (previewScale !== undefined) {
-                const dw = preview.width * previewScale;
-                const dh = preview.height * previewScale;
-                nested
-                    .use(poly)
-                    .size(dw, dh)
-                    .move((previewBoxW - dw) / 2, polyTitleBand + cellsize + (previewBoxH - dh) / 2);
+            const previewBoxH = cellsize * previewRows;
+            const inlinePreview = this.shouldInlinePolyominoStagingPreview(area.matrix);
+            let preview: { width: number; height: number };
+            if (inlinePreview) {
+                const slot = nested.nested().attr("overflow", "visible");
+                preview = this.buildPolyominoStagingPreview(slot, area.matrix, previewOpts);
+                const previewScale =
+                    lattice === "hex"
+                        ? inlinePreview
+                            ? Math.min(previewBoxW, previewBoxH) / Math.max(preview.width, preview.height)
+                            : Math.min(previewBoxW / preview.width, previewBoxH / preview.height)
+                        : undefined;
+                if (previewScale !== undefined) {
+                    const dw = preview.width * previewScale;
+                    const dh = preview.height * previewScale;
+                    slot
+                        .size(dw, dh)
+                        .move((previewBoxW - dw) / 2, polyTitleBand + cellsize + (previewBoxH - dh) / 2);
+                } else {
+                    slot.size(previewBoxW, previewBoxH).move(0, polyTitleBand + cellsize);
+                }
             } else {
-                nested.use(poly).size(previewBoxW, previewBoxH).move(0, polyTitleBand + cellsize);
+                const uid = x2uid(area.matrix);
+                const poly = this.rootSvg.defs()
+                    .nested()
+                    .id(`_polyomino-area-${uid}`)
+                    .attr("overflow", "visible");
+                preview = this.buildPolyominoStagingPreview(poly, area.matrix, previewOpts);
+                const previewScale =
+                    lattice === "hex"
+                        ? Math.min(previewBoxW / preview.width, previewBoxH / preview.height)
+                        : undefined;
+                if (previewScale !== undefined) {
+                    const dw = preview.width * previewScale;
+                    const dh = preview.height * previewScale;
+                    nested
+                        .use(poly)
+                        .size(dw, dh)
+                        .move((previewBoxW - dw) / 2, polyTitleBand + cellsize + (previewBoxH - dh) / 2);
+                } else {
+                    nested.use(poly).size(previewBoxW, previewBoxH).move(0, polyTitleBand + cellsize);
+                }
             }
             const { textWidth: polyLabelWidth } = placeAreaTitleInBand(this.rootSvg, nested, polyLabelText, {
                 fontSize: textHeight,

@@ -7,10 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0.0-beta`. CI publishes tarballs as `1.0.0-ci-<GitHub Actions run id>.0` (see `.github/workflows/node-dev.js.yml` and `node-prod.js.yml`). Entries below are grouped by theme and approximate ship window; the exact CI build is whichever workflow run produced the artifact you installed.
 
-## [1.0.0-ci] - 2026-11-29
+## [1.0.0-ci] - 2026-11-30
 
 ### Added
 
+- Isometric hex **polyomino staging preview** applies `board.projection` and board view rotation to the flat polymatrix cluster inside the preview viewport; `pieces` hand areas and legend stash icons stay top-down. Optional `rotateWithBoard` on `areaPolyomino` (default `true`).
+
+### Fixed
+
+- Isometric hex polyomino staging draws the projected preview **inline** in the area band (not in `<defs>`), so auto viewBox framing matches non-staging renders; preview viewBox fits the current board rotation (projected stroke/miter padding and glyph square corners; staging band allows overflow so miters are not clipped at 90°/270°; stash scale may nudge slightly between angles).
 - **`isoPiece.opacity`:** optional face fill opacity (0–1) on coloured isometric legend entries; strokes and top overlays stay opaque. Depth-shaded defs cache includes an opacity suffix; contact shadows are skipped when opacity &lt; 1.
 - **`piece-thick` (core sheet):** disc token matching **`piece`** with a thicker rim stroke (12.5px) and expanded viewBox so the border is not clipped.
 

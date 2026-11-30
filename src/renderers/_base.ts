@@ -5723,6 +5723,27 @@ export abstract class RendererBase {
         }
     }
 
+    /**
+     * When true, draw the staging preview inside the area band (not `<defs>` + `<use>`).
+     * Isometric hex uses this so projected geometry does not skew auto viewBox.
+     */
+    protected shouldInlinePolyominoStagingPreview(matrix: PolymatrixMatrix): boolean {
+        void matrix;
+        return false;
+    }
+
+    /** Polyomino staging preview only (`pieces` hand areas use legend defs unchanged). */
+    protected buildPolyominoStagingPreview(
+        svg: Svg,
+        matrix: PolymatrixMatrix,
+        opts: { divided?: boolean; tlmark?: boolean; rotateWithBoard?: boolean } = {},
+    ): { width: number; height: number } {
+        this.buildPolymatrix(svg, matrix, opts);
+        const preview = this.polymatrixPixelSize(matrix);
+        svg.viewbox(0, 0, preview.width, preview.height);
+        return preview;
+    }
+
     // These functions let the base class build polyominoes
     protected buildPoly(svg: Svg, matrix: Polymatrix, {divided = false, tlmark = false} = {}): void {
         if (this.json === undefined) {

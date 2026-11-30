@@ -1980,6 +1980,10 @@ export interface AreaPolyomino {
    */
   background?: Colourfuncs | Colourstrings;
   scale?: AreaLayoutScale;
+  /**
+   * When true (default), the polyomino staging preview rotates with the board view so placement matches the playfield. When false, the preview keeps its authored orientation. Does not affect `pieces` hand areas or legend polymatrix icons.
+   */
+  rotateWithBoard?: boolean;
 }
 /**
  * The 'stash' definition for the homeworlds renderer. All colours must be specified. Empty strings represent empty stashes.

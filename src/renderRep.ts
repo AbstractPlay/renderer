@@ -20,10 +20,33 @@ const unionLayoutExtents = (a: LayoutBox, b: { x: number; y: number; x2?: number
     };
 };
 
+const unionVisibleRootChildren = (draw: Svg): LayoutBox | null => {
+    let union: LayoutBox | null = null;
+    for (const child of draw.children()) {
+        const el = child.node as SVGElement | undefined;
+        if (el?.nodeName?.toLowerCase() === "defs") {
+            continue;
+        }
+        let box: ReturnType<Svg["rbox"]>;
+        try {
+            box = child.rbox(draw);
+        } catch {
+            continue;
+        }
+        if (box.width <= 0 || box.height <= 0) {
+            continue;
+        }
+        const next: LayoutBox = { x: box.x, y: box.y, x2: box.x2, y2: box.y2 };
+        union = union === null ? next : unionLayoutExtents(union, box);
+    }
+    return union;
+};
+
 /** Union root bbox with #board-tableau and track <use> instances for auto viewBox. */
 export const unionLayoutBBox = (draw: Svg): { x: number; y: number; width: number; height: number } => {
+    const visible = unionVisibleRootChildren(draw);
     const rootBox = draw.bbox();
-    let union: LayoutBox = { x: rootBox.x, y: rootBox.y, x2: rootBox.x2, y2: rootBox.y2 };
+    let union: LayoutBox = visible ?? { x: rootBox.x, y: rootBox.y, x2: rootBox.x2, y2: rootBox.y2 };
 
     const tableau = draw.findOne("#board-tableau") as SVGG | null;
     if (tableau !== null) {
