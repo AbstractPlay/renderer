@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0.0-beta`. CI publishes tarballs as `1.0.0-ci-<GitHub Actions run id>.0` (see `.github/workflows/node-dev.js.yml` and `node-prod.js.yml`). Entries below are grouped by theme and approximate ship window; the exact CI build is whichever workflow run produced the artifact you installed.
 
+## [1.0.0-ci] - 2026-12-01
+
+### Fixed
+
+- Polyomino staging **cancel** icon uses `colourContext.strokes` like the rotate/flip controls (not `fill`, which appeared white in dark mode).
+
 ## [1.0.0-ci] - 2026-11-30
 
 ### Added

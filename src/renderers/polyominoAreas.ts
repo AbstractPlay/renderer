@@ -172,10 +172,11 @@ export function renderPolyominoAreas(
                 if (piece === null || piece === undefined) {
                     throw new Error(`Could not load the icon ${key}`);
                 }
+                const iconInk = this.options.colourContext.strokes;
                 if (key === "cancel") {
-                    piece.fill(this.options.colourContext.fill);
+                    piece.fill(iconInk);
                 }
-                piece.find("path").each((e) => e.stroke(this.options.colourContext.strokes));
+                piece.find("path").each((e) => e.stroke(iconInk));
                 const newx = i * cellsize;
                 const newy = polyTitleBand;
                 nested.use(piece).size(cellsize, cellsize).move(newx, newy).scale(0.75, 0.75, newx + cellsize / 2, newy + cellsize / 2);
