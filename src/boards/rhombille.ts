@@ -16,6 +16,52 @@ import {
     getBoardFill,
 } from "./index.js";
 
+function xsAtBoardSliceY(y: number, polys: IPolyPolygon[][]): number[] {
+    const xs: number[] = [];
+    const eps = 1e-6;
+    for (const row of polys) {
+        for (const poly of row) {
+            const pts = poly.points;
+            const n = pts.length;
+            for (let i = 0; i < n; i++) {
+                const a = pts[i]!;
+                const b = pts[(i + 1) % n]!;
+                if (Math.abs(a.y - y) <= eps) {
+                    xs.push(a.x);
+                }
+                if (Math.abs(b.y - y) <= eps) {
+                    xs.push(b.x);
+                }
+                if (Math.abs(a.y - b.y) <= eps) {
+                    if (Math.abs(a.y - y) <= eps) {
+                        xs.push(a.x, b.x);
+                    }
+                    continue;
+                }
+                if ((a.y < y && b.y > y) || (a.y > y && b.y < y)) {
+                    const t = (y - a.y) / (b.y - a.y);
+                    xs.push(a.x + t * (b.x - a.x));
+                }
+            }
+        }
+    }
+    return xs;
+}
+
+/** Outermost rhombille board x at a horizontal slice (even left/right label offset). */
+export function rhombilleBoardEdgeXAtY(
+    y: number,
+    polys: IPolyPolygon[][],
+    side: "left" | "right",
+): number {
+    const xs = xsAtBoardSliceY(y, polys);
+    if (xs.length > 0) {
+        return side === "left" ? Math.min(...xs) : Math.max(...xs);
+    }
+    const fallback = polys.flatMap((row) => row.flatMap((poly) => poly.points.map((p) => p.x)));
+    return side === "left" ? Math.min(...fallback) : Math.max(...fallback);
+}
+
 export const rhombille = (ctx: RendererBase): BoardReturn => {
     if (ctx.json === undefined || ctx.rootSvg === undefined) {
         throw new Error("Object in an invalid state!");
@@ -127,6 +173,64 @@ export const rhombille = (ctx: RendererBase): BoardReturn => {
     const gridlines = layers.root;
 
     ctx.markBoard({ svgGroup: gridlines, preGridLines: true, grid, polys });
+
+    const labelHeight = grid.length;
+    let labelColour = ctx.options.colourContext.labels;
+    if ("labelColour" in board && board.labelColour !== undefined) {
+        labelColour = ctx.resolveColour(board.labelColour) as string;
+    }
+    let labelOpacity = 1;
+    if ("labelOpacity" in board && board.labelOpacity !== undefined) {
+        labelOpacity = board.labelOpacity;
+    }
+    if (ctx.json.options === undefined || !ctx.json.options.includes("hide-labels")) {
+        const labels = boardGroup.group().id("labels");
+
+        let customLabels: string[] | undefined;
+        if ("columnLabels" in board && board.columnLabels !== undefined) {
+            customLabels = board.columnLabels;
+        }
+        const columnLabels = ctx.getLabels(customLabels, labelHeight);
+        if (ctx.json.options !== undefined && ctx.json.options.includes("reverse-letters")) {
+            columnLabels.reverse();
+        }
+        const swapLabels = ctx.json.options?.includes("swap-labels") ?? false;
+        const hideHalf = ctx.json.options?.includes("hide-labels-half") ?? false;
+        // Anchors sit on the outer rhombus outline (not hex centres); use a tighter gap than hex-of-tri.
+        const labelGap = ctx.scaleCoordinateLabelGap(cellsize * 0.45);
+
+        const fuseLabel = (letter: string, num: string): string =>
+            (swapLabels ? num + letter : letter + num);
+
+        for (let row = 0; row < grid.length; row++) {
+            let leftNum = "1";
+            let rightNum = grid[row]!.length.toString();
+            if (ctx.json.options !== undefined && ctx.json.options.includes("reverse-numbers")) {
+                const scratch = leftNum;
+                leftNum = rightNum;
+                rightNum = scratch;
+            }
+
+            const letter = columnLabels[labelHeight - row - 1]!;
+            const rowY = grid[row]![0]!.y;
+            const edgeLeftX = rhombilleBoardEdgeXAtY(rowY, polys, "left");
+            const edgeRightX = rhombilleBoardEdgeXAtY(rowY, polys, "right");
+            const pointL = { x: edgeLeftX - labelGap, y: rowY };
+            const pointR = { x: edgeRightX + labelGap, y: rowY };
+            ctx.applyCoordinateLabelStyle(
+                labels.text(fuseLabel(letter, leftNum)),
+                labelColour,
+                labelOpacity,
+            ).center(pointL.x, pointL.y);
+            if (!hideHalf) {
+                ctx.applyCoordinateLabelStyle(
+                    labels.text(fuseLabel(letter, rightNum)),
+                    labelColour,
+                    labelOpacity,
+                ).center(pointR.x, pointR.y);
+            }
+        }
+    }
 
     type Blocked = [{ row: number; col: number }, ...{ row: number; col: number }[]];
     let blocked: Blocked | undefined;

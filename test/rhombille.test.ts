@@ -9,6 +9,7 @@ import {
 import { centroid } from "../src/common/plotting.js";
 import { createSVGWindow } from "svgdom";
 import { registerWindow, SVG, type Svg } from "@svgdotjs/svg.js";
+import { rhombilleBoardEdgeXAtY } from "../src/boards/rhombille.js";
 import { DefaultRenderer } from "../src/renderers/default.js";
 import type { APRenderRep } from "../src/schemas/schema.js";
 
@@ -120,9 +121,28 @@ describe("rhombille grid", () => {
         });
         expect(grid.flat()).to.have.length(5 * 5 * 3);
     });
+
+    it("uses the rhombille outline for even left/right label inset", () => {
+        const cellSize = 50;
+        const { grid, polys } = rhombilleFromHexPatch({ gridWidthMin: 3, gridWidthMax: 5, cellSize });
+        const gap = 50;
+        let maxAsymmetry = 0;
+        for (let row = 0; row < grid.length; row++) {
+            const y = grid[row]![0]!.y;
+            const left = rhombilleBoardEdgeXAtY(y, polys, "left");
+            const right = rhombilleBoardEdgeXAtY(y, polys, "right");
+            const distLeft = left - (left - gap);
+            const distRight = right + gap - right;
+            maxAsymmetry = Math.max(maxAsymmetry, Math.abs(distLeft - distRight));
+        }
+        expect(maxAsymmetry).to.equal(0);
+        expect(rhombilleBoardEdgeXAtY(grid[4]![0]!.y, polys, "left")).to.be.lessThan(grid[4]![0]!.x);
+    });
 });
 
 describe("rhombille board render", () => {
+    const renderOpts = { contextGlobal: true, coloursGlobal: false, sheets: ["core"] as const };
+
     const fixture = (): APRenderRep => ({
         board: { style: "rhombille", minWidth: 3, maxWidth: 5 },
         legend: {
@@ -131,12 +151,63 @@ describe("rhombille board render", () => {
         pieces: null,
     });
 
+    const labelTexts = (draw: Svg): string[] =>
+        draw.find("#labels text").map((node) => node.text() as string);
+
     it("renders board and gridlines without error", () => {
         const renderer = new DefaultRenderer();
         const draw = makeDraw();
-        renderer.render(fixture(), draw, { contextGlobal: true, coloursGlobal: false, sheets: ["core"] });
+        renderer.render(fixture(), draw, renderOpts);
         expect(draw.findOne("#board")).to.not.equal(null);
         expect(draw.findOne("#gridlines")).to.not.equal(null);
+        expect(draw.findOne("#labels")).to.not.equal(null);
+    });
+
+    it("honours reverse-letters on coordinate labels", () => {
+        const renderer = new DefaultRenderer();
+        const baseline = makeDraw();
+        renderer.render(fixture(), baseline, renderOpts);
+        const reversed = makeDraw();
+        renderer.render({ ...fixture(), options: ["reverse-letters"] }, reversed, renderOpts);
+        expect(labelTexts(baseline)).to.not.deep.equal(labelTexts(reversed));
+    });
+
+    it("honours reverse-numbers on coordinate labels", () => {
+        const renderer = new DefaultRenderer();
+        const baseline = makeDraw();
+        renderer.render(fixture(), baseline, renderOpts);
+        const reversed = makeDraw();
+        renderer.render({ ...fixture(), options: ["reverse-numbers"] }, reversed, renderOpts);
+        expect(labelTexts(baseline)).to.not.deep.equal(labelTexts(reversed));
+    });
+
+    it("honours swap-labels on coordinate labels", () => {
+        const renderer = new DefaultRenderer();
+        const baseline = makeDraw();
+        renderer.render(fixture(), baseline, renderOpts);
+        const swapped = makeDraw();
+        renderer.render({ ...fixture(), options: ["swap-labels"] }, swapped, renderOpts);
+        const base = labelTexts(baseline);
+        const flip = labelTexts(swapped);
+        expect(flip.length).to.equal(base.length);
+        for (let i = 0; i < base.length; i++) {
+            const a = base[i]!;
+            const b = flip[i]!;
+            expect(b).to.equal(a.slice(1) + a[0]);
+        }
+    });
+
+    it("honours hide-labels and hide-labels-half", () => {
+        const renderer = new DefaultRenderer();
+        const drawHidden = makeDraw();
+        renderer.render({ ...fixture(), options: ["hide-labels"] }, drawHidden, renderOpts);
+        expect(drawHidden.findOne("#labels")).to.equal(null);
+
+        const drawHalf = makeDraw();
+        renderer.render({ ...fixture(), options: ["hide-labels-half"] }, drawHalf, renderOpts);
+        const full = makeDraw();
+        renderer.render(fixture(), full, renderOpts);
+        expect(labelTexts(drawHalf).length).to.equal(labelTexts(full).length / 2);
     });
 
     it("renders rhombille-even slab without error", () => {
@@ -149,7 +220,7 @@ describe("rhombille board render", () => {
                 pieces: null,
             },
             draw,
-            { contextGlobal: true, coloursGlobal: false, sheets: ["core"] },
+            renderOpts,
         );
         expect(draw.findOne("#board")).to.not.equal(null);
     });
