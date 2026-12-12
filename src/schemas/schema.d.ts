@@ -302,6 +302,7 @@ export type BoardStyles =
   | "hex-odd-f"
   | "hex-even-f"
   | "hex-of-hex"
+  | "rhombille"
   | "hex-of-tri"
   | "hex-of-tri-f"
   | "gipf"

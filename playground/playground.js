@@ -1,3 +1,4 @@
+import "bulma/css/bulma.min.css";
 import { render, renderComposite } from "@abstractplay/renderer";
 import PLAYGROUND_SAMPLES from "../test/fixtures/playground-samples.json" with { type: "json" };
 

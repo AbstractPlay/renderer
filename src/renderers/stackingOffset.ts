@@ -3,7 +3,7 @@ import { GridPoints, IPoint, Poly } from "../grids/_base.js";
 import { APRenderRep } from "../schemas/schema.js";
 import { IRendererOptionsIn, RendererBase } from "./_base.js";
 import { centroid, projectPoint, rotatePoint, usePieceAt } from "../common/plotting.js";
-import { cairoCatalan, cairoCollinear, cobweb, conhex, conicalHex, fracturedFlat, hexOfCir, hexOfHex, hexOfTri, hexOfTriF, hexSlanted, moon, onyx, bricka, pentagonal, bentTri, star, pyramidHex, rectOfHex, rectOfTri, snubSquare, snubSquareCells, sowingRound, squares, squaresDiamonds, vertex, wheel } from "../boards/index.js";
+import { cairoCatalan, cairoCollinear, cobweb, conhex, conicalHex, fracturedFlat, hexOfCir, hexOfHex, hexOfTri, hexOfTriF, hexSlanted, moon, onyx, bricka, pentagonal, bentTri, star, pyramidHex, rectOfHex, rectOfTri, rhombille, snubSquare, snubSquareCells, sowingRound, squares, squaresDiamonds, vertex, wheel } from "../boards/index.js";
 
 /**
  * The `stacking-offset` renderer creates stacks of pieces by offsetting them slightly to give a 3D look.
@@ -80,6 +80,9 @@ export class StackingOffsetRenderer extends RendererBase {
                 break;
             case "hex-of-hex":
                 ({ grid: gridPoints, polys, boardFill } = hexOfHex(this));
+                break;
+            case "rhombille":
+                ({ grid: gridPoints, polys, boardFill } = rhombille(this));
                 break;
             case "hex-of-tri":
             case "gipf":

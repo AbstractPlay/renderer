@@ -27,6 +27,7 @@ export { star } from "./star.js";
 export { pyramidHex } from "./pyramidHex.js";
 export { rectOfHex } from "./rectOfHex.js";
 export { rectOfTri } from "./rectOfTri.js";
+export { rhombille } from "./rhombille.js";
 export { snubSquare } from "./snubSquare.js";
 export { snubSquareCells } from "./snubSquareCells.js";
 export { sowing } from "./sowing.js";

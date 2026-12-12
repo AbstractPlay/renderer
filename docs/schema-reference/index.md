@@ -64,6 +64,7 @@ Auto-generated from `schema.json`. Narrative documentation is in the other rende
 | `hex-odd-f` |
 | `hex-even-f` |
 | `hex-of-hex` |
+| `rhombille` |
 | `hex-of-tri` |
 | `hex-of-tri-f` |
 | `gipf` |

@@ -45,6 +45,17 @@ describe("boardChrome registry", () => {
         expect(isBoardChromeEligible(rep)).to.equal(false);
     });
 
+    it("excludes rhombille from style swap options", () => {
+        expect(getCompatibleStyles("vertex")).to.not.include("rhombille");
+        expect(getCompatibleStyles("rhombille")).to.deep.equal([]);
+        const rep = {
+            board: { style: "rhombille", minWidth: 3, maxWidth: 5 },
+            legend: { P: { name: "piece", colour: 1 } },
+            pieces: "-",
+        };
+        expect(isBoardChromeEligible(rep)).to.equal(false);
+    });
+
     it("excludes squares-diamonds-checkered from style swap options", () => {
         expect(getCompatibleStyles("vertex")).to.not.include("squares-diamonds-checkered");
         expect(getCompatibleStyles("squares-checkered")).to.not.include(

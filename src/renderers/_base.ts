@@ -88,7 +88,7 @@ import {
 import { attachMarkerPulse } from "../common/markerPulse.js";
 import { haloIsFullCircle, resolveHaloSegmentSpans, HaloSegmentDegreesError } from "../markers/haloSpans.js";
 import { CompassDirection, edges2corners, getBoardFill, BoardReturn } from "../boards/index.js";
-import { cairoCatalan, cairoCollinear, cobweb, conhex, conicalHex, dvgc, eleven, fracturedFlat, hexOfCir, hexOfHex, hexOfTri, hexOfTriF, hexSlanted, moon, onyx, bricka, pentagonal, bentTri, star, pyramidHex, rectOfHex, rectOfTri, snubSquare, snubSquareCells, sowing, squares, squaresDiamonds, squaresStacked, stackingTriangles, vertex, wheel } from "../boards/index.js";
+import { cairoCatalan, cairoCollinear, cobweb, conhex, conicalHex, dvgc, eleven, fracturedFlat, hexOfCir, hexOfHex, hexOfTri, hexOfTriF, hexSlanted, moon, onyx, bricka, pentagonal, bentTri, star, pyramidHex, rectOfHex, rectOfTri, rhombille, snubSquare, snubSquareCells, sowing, squares, squaresDiamonds, squaresStacked, stackingTriangles, vertex, wheel } from "../boards/index.js";
 import {
     glyphForLayoutRotation,
     glyphKeepsUpright,
@@ -3764,6 +3764,9 @@ export abstract class RendererBase {
                     break;
                 case "hex-of-hex":
                     ({ grid: gridPoints, polys, boardFill } = hexOfHex(this));
+                    break;
+                case "rhombille":
+                    ({ grid: gridPoints, polys, boardFill } = rhombille(this));
                     break;
                 case "hex-of-tri":
                 case "gipf":

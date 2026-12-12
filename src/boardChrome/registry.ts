@@ -123,6 +123,7 @@ for (const s of ROW_COL_GRID_STACKED) {
 }
 REGISTRY["hex-of-hex"] = entryHexMinMaxGrid(true);
 REGISTRY["hex-of-tri"] = entryHexMinMaxGrid(false);
+REGISTRY["rhombille"] = NO_CUSTOMIZE;
 
 /** Distinct or specialized topologies — not in the row/col style swap group. */
 REGISTRY["squares-diamonds"] = NO_CUSTOMIZE;

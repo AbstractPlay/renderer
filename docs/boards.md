@@ -102,6 +102,12 @@ Go uses a vertex board with automatic star points. Disable with the `hide-star-p
 
 {% renderWidget "samples/board-hex-even-f.json" %}
 
+### `rhombille`
+
+Cube tessellation (tumbling-block / rhombille tiling): each play space is one 60°/120° diamond. Size with `minWidth` and `maxWidth` like `hex-of-hex` / `gipf` (parent hex patch before each hex is split into three rhombi). `pieces` uses comma-separated rows with variable length when set; use `pieces: null` for an empty board. This style does not draw edge coordinate labels yet (indexing only).
+
+{% renderWidget "samples/board-rhombille.json" %}
+
 ### `hex-of-hex`
 
 *Example games:* [Crosshairs](https://play.abstractplay.com/games/crosshairs), [Havannah](https://play.abstractplay.com/games/havannah)

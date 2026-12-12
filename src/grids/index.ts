@@ -14,12 +14,19 @@ import { bentTri } from "./bentTri.js";
 import { star } from "./star.js";
 import { conicalHex, genPolys as genConicalHexPolys } from "./conicalHex.js";
 import { pyramidHex, genPolys as genPyramidHexPolys } from "./pyramidHex.js";
+import {
+    rhombilleFromHexPatch,
+    rhombiFromHexCenter,
+    hexCornersAtCenter,
+    type RhombilleOrient,
+    type RhombilleGridResult,
+} from "./rhombille.js";
 export { mancalaRound, type IMancalaRoundArgs } from "./mancalaRound.js";
 
 import { GridPoints, IPoint, Poly, IPolyCircle, IPolyPath, IPolyPolygon, type SnubStart, type PentagonOrientation } from "./_base.js";
 import { deg2rad } from "../common/plotting.js";
 
-export {type GridPoints, type IPoint, hexOfCir, hexOfHex, hexOfTri, hexSlanted, rectOfRects, expandSquareGrid, resolveSquareBoardPoint, tileCornerXY, isTileCornerPoint, type SquarePoint, snubsquare, pentagonal, bentTri, star, cobweb, wheel, cairo, conicalHex, genConicalHexPolys, pyramidHex, genPyramidHexPolys, type Poly, type IPolyCircle, type IPolyPath, type IPolyPolygon, SnubStart, PentagonOrientation};
+export {type GridPoints, type IPoint, hexOfCir, hexOfHex, hexOfTri, hexSlanted, rectOfRects, expandSquareGrid, resolveSquareBoardPoint, tileCornerXY, isTileCornerPoint, type SquarePoint, snubsquare, pentagonal, bentTri, star, cobweb, wheel, cairo, conicalHex, genConicalHexPolys, pyramidHex, genPyramidHexPolys, rhombilleFromHexPatch, type RhombilleOrient, type RhombilleGridResult, hexCornersAtCenter, rhombiFromHexCenter, type Poly, type IPolyCircle, type IPolyPath, type IPolyPolygon, SnubStart, PentagonOrientation};
 
 export const rotateGrid = (grid: GridPoints, deg: number, cx: number, cy: number): GridPoints => {
     const rad = deg2rad(deg);

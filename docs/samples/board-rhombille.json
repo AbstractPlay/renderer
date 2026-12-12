@@ -1,0 +1,8 @@
+{
+  "board": {
+    "style": "rhombille",
+    "minWidth": 3,
+    "maxWidth": 5
+  },
+  "pieces": null
+}
