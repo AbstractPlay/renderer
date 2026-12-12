@@ -1,18 +1,30 @@
 import { centroid } from "../common/plotting.js";
-import { GridPoints, IGeneratorArgs, IPoint, IPolyPolygon, normalizeX } from "./_base.js";
+import { GridPoints, IPoint, IPolyPolygon, normalizeX } from "./_base.js";
 import { hexOfHex } from "./hexOfHex.js";
+import { hexRect, type HexRectLayout } from "./hexRect.js";
 
 export type RhombilleOrient = 0 | 1 | 2;
-
-export interface RhombilleGeneratorArgs extends IGeneratorArgs {
-    readonly gridWidthMin: number;
-    readonly gridWidthMax: number;
-}
 
 export interface RhombilleGridResult {
     grid: GridPoints;
     polys: IPolyPolygon[][];
     orient: RhombilleOrient[][];
+}
+
+export interface RhombilleHexPatchArgs {
+    readonly gridWidthMin: number;
+    readonly gridWidthMax: number;
+    readonly cellSize?: number;
+    readonly half?: "top" | "bottom";
+    readonly alternating?: boolean;
+}
+
+export interface RhombilleSlabArgs {
+    readonly gridWidth: number;
+    readonly gridHeight: number;
+    readonly cellSize?: number;
+    /** @default "slanted" */
+    readonly layout?: HexRectLayout;
 }
 
 /** Pointy-top hex corners around a hex **center** point (same framing as `hexOfHex` board). */
@@ -86,17 +98,7 @@ function clusterIntoRows(cells: RhombilleScratch[], yTolerance: number): Rhombil
     return rows;
 }
 
-/**
- * Rhombille diamond cells over a symmetric `hexOfHex` patch, flattened to jagged rows.
- */
-export function rhombilleFromHexPatch(args: RhombilleGeneratorArgs): RhombilleGridResult {
-    const cellSize = args.cellSize ?? 50;
-    const hexGrid = hexOfHex({
-        gridWidthMin: args.gridWidthMin,
-        gridWidthMax: args.gridWidthMax,
-        cellSize,
-    });
-
+function rhombilleFromHexCenterGrid(hexGrid: GridPoints, cellSize: number): RhombilleGridResult {
     const scratch: RhombilleScratch[] = [];
     for (const row of hexGrid) {
         for (const center of row) {
@@ -152,4 +154,33 @@ export function rhombilleFromHexPatch(args: RhombilleGeneratorArgs): RhombilleGr
     }
 
     return { grid: normalizeX(grid), polys, orient };
+}
+
+/**
+ * Rhombille diamonds over a symmetric `hexOfHex` patch (optional `half` / `alternating`).
+ */
+export function rhombilleFromHexPatch(args: RhombilleHexPatchArgs): RhombilleGridResult {
+    const cellSize = args.cellSize ?? 50;
+    const hexGrid = hexOfHex({
+        gridWidthMin: args.gridWidthMin,
+        gridWidthMax: args.gridWidthMax,
+        cellSize,
+        half: args.half,
+        alternating: args.alternating,
+    });
+    return rhombilleFromHexCenterGrid(hexGrid, cellSize);
+}
+
+/**
+ * Rhombille diamonds over a rectangular slab of hex cells (`hexRect` layout).
+ */
+export function rhombilleFromHexSlab(args: RhombilleSlabArgs): RhombilleGridResult {
+    const cellSize = args.cellSize ?? 50;
+    const hexGrid = hexRect({
+        gridWidth: args.gridWidth,
+        gridHeight: args.gridHeight,
+        cellSize,
+        layout: args.layout ?? "slanted",
+    });
+    return rhombilleFromHexCenterGrid(hexGrid, cellSize);
 }

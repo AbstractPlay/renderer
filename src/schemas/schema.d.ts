@@ -303,6 +303,8 @@ export type BoardStyles =
   | "hex-even-f"
   | "hex-of-hex"
   | "rhombille"
+  | "rhombille-even"
+  | "rhombille-odd"
   | "hex-of-tri"
   | "hex-of-tri-f"
   | "gipf"
@@ -975,7 +977,7 @@ export interface BoardBasic {
    */
   maxWidth?: number;
   /**
-   * Only meaningful for the `hex-of-*` boards. Tells the system to only render the top or bottom half of the hex, letting you build things like triangles and some rhomboids. Mutually exclusive with `alternatingSymmetry`.
+   * Only meaningful for the `hex-of-*` and `rhombille` (hex patch) boards. Tells the system to only render the top or bottom half of the hex, letting you build things like triangles and some rhomboids. Mutually exclusive with `alternatingSymmetry`.
    */
   half?: "top" | "bottom";
   /**
@@ -1017,7 +1019,7 @@ export interface BoardBasic {
    */
   checkeredDark?: null | Colourfuncs | Colourstrings;
   /**
-   * Only meaningful for `hex-of-*` boards and generates configurations where the sides alternate between two sizes. Mutually exclusive with `half`.
+   * Only meaningful for `hex-of-*` and `rhombille` (hex patch) boards and generates configurations where the sides alternate between two sizes. Mutually exclusive with `half`.
    */
   alternatingSymmetry?: boolean;
   /**

@@ -11,7 +11,7 @@ Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0
 
 ### Added
 
-- **`rhombille` board style** — rhombille / cube-tessellation diamonds on a symmetric hexagonal patch (`minWidth` / `maxWidth`, same family as `hex-of-hex`); one addressable cell per diamond with jagged comma-separated `pieces` rows like `gipf`. Playground `board-rhombille`; sample [board-rhombille.json](/renderer/samples/board-rhombille.json).
+- **`rhombille` board style** — rhombille / cube-tessellation diamonds: hexagonal patches via `minWidth` / `maxWidth` (with optional `half` and `alternatingSymmetry` on the underlying `hex-of-hex` lattice) or rectangular slabs via `width` / `height` (slanted lattice, like `hex-slanted`); one addressable cell per diamond with jagged comma-separated `pieces` rows like `gipf`. **`rhombille-even`** and **`rhombille-odd`** are width×height field slabs with alternate-row inset (like hex fields). Playground `board-rhombille` and `board-rhombille-even`; samples [board-rhombille.json](/renderer/samples/board-rhombille.json) and [board-rhombille-even.json](/renderer/samples/board-rhombille-even.json). Playground Bulma is bundled locally (no CDN).
 
 ### Fixed
 

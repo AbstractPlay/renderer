@@ -1,9 +1,17 @@
-import { GridPoints, IPolyPolygon, rhombilleFromHexPatch } from "../grids/index.js";
+import {
+    GridPoints,
+    IPolyPolygon,
+    rhombilleFromHexPatch,
+    rhombilleFromHexSlab,
+    type HexRectLayout,
+    type RhombilleGridResult,
+} from "../grids/index.js";
 import { RendererBase } from "../renderers/_base.js";
 import { offsetPolygon } from "../common/plotting.js";
 import {
     attachNearestGridPointClick,
     BoardReturn,
+    boardFillBBoxFromGrid,
     createGridlineLayers,
     getBoardFill,
 } from "./index.js";
@@ -13,22 +21,71 @@ export const rhombille = (ctx: RendererBase): BoardReturn => {
         throw new Error("Object in an invalid state!");
     }
 
-    if (
-        ctx.json.board === null
-        || !("minWidth" in ctx.json.board)
-        || !("maxWidth" in ctx.json.board)
-        || ctx.json.board.minWidth === undefined
-        || ctx.json.board.maxWidth === undefined
-    ) {
-        throw new Error("Both the `minWidth` and `maxWidth` properties are required for this board type.");
+    if (ctx.json.board === null) {
+        throw new Error("Board is required.");
     }
-    const minWidth = ctx.json.board.minWidth;
-    const maxWidth = ctx.json.board.maxWidth;
-    if (minWidth < 2) {
-        throw new Error("The `rhombille` board requires `minWidth` of at least 2.");
+
+    const board = ctx.json.board;
+    const style = "style" in board && board.style !== undefined ? board.style : "rhombille";
+    const slabWidth = "width" in board && board.width !== undefined ? board.width : undefined;
+    const slabHeight = "height" in board && board.height !== undefined ? board.height : undefined;
+    const minWidth = "minWidth" in board && board.minWidth !== undefined ? board.minWidth : undefined;
+    const maxWidth = "maxWidth" in board && board.maxWidth !== undefined ? board.maxWidth : undefined;
+
+    const hasSlab = slabWidth !== undefined && slabHeight !== undefined;
+    const hasHex = minWidth !== undefined && maxWidth !== undefined;
+
+    let slabLayout: HexRectLayout = "slanted";
+    if (style === "rhombille-even") {
+        slabLayout = "even";
+    } else if (style === "rhombille-odd") {
+        slabLayout = "odd";
+    } else if (style !== "rhombille") {
+        throw new Error(`Unknown rhombille board style: ${style}`);
     }
-    if (maxWidth <= minWidth) {
-        throw new Error("The `rhombille` board requires `maxWidth` greater than `minWidth`.");
+
+    if ((style === "rhombille-even" || style === "rhombille-odd") && hasHex) {
+        throw new Error("`rhombille-even` and `rhombille-odd` use `width` and `height` only (like hex fields), not `minWidth` / `maxWidth`.");
+    }
+    if ((style === "rhombille-even" || style === "rhombille-odd") && !hasSlab) {
+        throw new Error("The `rhombille-even` and `rhombille-odd` styles require `width` and `height`.");
+    }
+    if (hasHex && style !== "rhombille") {
+        throw new Error("Hex patch sizing (`minWidth` / `maxWidth`) is only valid for `style`: `rhombille`.");
+    }
+
+    if (hasSlab && hasHex) {
+        throw new Error("Rhombille boards use either `width` and `height` (rectangular slab) or `minWidth` and `maxWidth` (hex patch), not both.");
+    }
+    if (!hasSlab && !hasHex) {
+        throw new Error("Rhombille boards require `width` and `height`, or `minWidth` and `maxWidth`.");
+    }
+
+    let half: "top" | "bottom" | undefined;
+    let alternating = false;
+    if (hasHex) {
+        if (maxWidth! <= minWidth!) {
+            throw new Error("The `rhombille` board requires `maxWidth` greater than `minWidth`.");
+        }
+        if ("half" in board && board.half !== undefined && board.half !== null) {
+            half = board.half;
+        }
+        if ("alternatingSymmetry" in board && board.alternatingSymmetry) {
+            alternating = true;
+        }
+        if (half !== undefined && alternating) {
+            throw new Error("`half` and `alternatingSymmetry` are mutually exclusive on `rhombille` boards.");
+        }
+    } else {
+        if (slabWidth! < 1 || slabHeight! < 1) {
+            throw new Error("The `rhombille` slab requires `width` and `height` of at least 1.");
+        }
+        if (
+            ("half" in board && board.half !== undefined && board.half !== null)
+            || ("alternatingSymmetry" in board && board.alternatingSymmetry)
+        ) {
+            throw new Error("`half` and `alternatingSymmetry` only apply to `minWidth` / `maxWidth` hex patches.");
+        }
     }
 
     const cellsize = ctx.cellsize;
@@ -36,37 +93,53 @@ export const rhombille = (ctx: RendererBase): BoardReturn => {
     let baseStroke = 1;
     let baseColour = ctx.options.colourContext.strokes;
     let baseOpacity = 1;
-    if ("strokeWeight" in ctx.json.board && ctx.json.board.strokeWeight !== undefined) {
-        baseStroke = ctx.json.board.strokeWeight;
+    if ("strokeWeight" in board && board.strokeWeight !== undefined) {
+        baseStroke = board.strokeWeight;
     }
-    if ("strokeColour" in ctx.json.board && ctx.json.board.strokeColour !== undefined) {
-        baseColour = ctx.resolveColour(ctx.json.board.strokeColour) as string;
+    if ("strokeColour" in board && board.strokeColour !== undefined) {
+        baseColour = ctx.resolveColour(board.strokeColour) as string;
     }
-    if ("strokeOpacity" in ctx.json.board && ctx.json.board.strokeOpacity !== undefined) {
-        baseOpacity = ctx.json.board.strokeOpacity;
+    if ("strokeOpacity" in board && board.strokeOpacity !== undefined) {
+        baseOpacity = board.strokeOpacity;
     }
 
-    const { grid, polys } = rhombilleFromHexPatch({
-        gridWidthMin: minWidth,
-        gridWidthMax: maxWidth,
-        cellSize: cellsize,
-    });
+    let generated: RhombilleGridResult;
+    if (hasSlab) {
+        generated = rhombilleFromHexSlab({
+            gridWidth: slabWidth!,
+            gridHeight: slabHeight!,
+            cellSize: cellsize,
+            layout: slabLayout,
+        });
+    } else {
+        generated = rhombilleFromHexPatch({
+            gridWidthMin: minWidth!,
+            gridWidthMax: maxWidth!,
+            cellSize: cellsize,
+            half,
+            alternating,
+        });
+    }
+    const { grid, polys } = generated;
 
-    const board = ctx.rootSvg.group().id("board");
-    const layers = createGridlineLayers(board);
+    const boardGroup = ctx.rootSvg.group().id("board");
+    const layers = createGridlineLayers(boardGroup);
     const gridlines = layers.root;
 
     ctx.markBoard({ svgGroup: gridlines, preGridLines: true, grid, polys });
 
     type Blocked = [{ row: number; col: number }, ...{ row: number; col: number }[]];
     let blocked: Blocked | undefined;
+    const boardJson = ctx.json.board;
     if (
-        ctx.json.board.blocked !== undefined
-        && ctx.json.board.blocked !== null
-        && Array.isArray(ctx.json.board.blocked)
-        && ctx.json.board.blocked.length > 0
+        boardJson !== null
+        && "blocked" in boardJson
+        && boardJson.blocked !== undefined
+        && boardJson.blocked !== null
+        && Array.isArray(boardJson.blocked)
+        && boardJson.blocked.length > 0
     ) {
-        blocked = [...(ctx.json.board.blocked as Blocked)];
+        blocked = [...(boardJson.blocked as Blocked)];
     }
 
     const nodeBlocked = (r: number, c: number) =>
@@ -112,10 +185,12 @@ export const rhombille = (ctx: RendererBase): BoardReturn => {
 
     ctx.markBoard({ svgGroup: gridlines, preGridLines: false, grid, polys });
 
-    const boardFill = boardFillHexFromGrid(grid, cellsize);
+    const boardFill = hasSlab
+        ? boardFillBBoxFromGrid(grid, cellsize / 1.5)
+        : boardFillHexFromGrid(grid, cellsize);
 
     if (ctx.options.boardClick !== undefined) {
-        attachNearestGridPointClick(board, grid, boardFill, ctx.options.boardClick, { blocked });
+        attachNearestGridPointClick(boardGroup, grid, boardFill, ctx.options.boardClick, { blocked });
     }
 
     return { grid, polys, boardFill };

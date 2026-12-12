@@ -82,6 +82,8 @@ export class StackingOffsetRenderer extends RendererBase {
                 ({ grid: gridPoints, polys, boardFill } = hexOfHex(this));
                 break;
             case "rhombille":
+            case "rhombille-even":
+            case "rhombille-odd":
                 ({ grid: gridPoints, polys, boardFill } = rhombille(this));
                 break;
             case "hex-of-tri":

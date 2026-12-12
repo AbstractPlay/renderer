@@ -104,9 +104,13 @@ Go uses a vertex board with automatic star points. Disable with the `hide-star-p
 
 ### `rhombille`
 
-Cube tessellation (tumbling-block / rhombille tiling): each play space is one 60°/120° diamond. Size with `minWidth` and `maxWidth` like `hex-of-hex` / `gipf` (parent hex patch before each hex is split into three rhombi). `pieces` uses comma-separated rows with variable length when set; use `pieces: null` for an empty board. This style does not draw edge coordinate labels yet (indexing only).
+Cube tessellation (tumbling-block / rhombille tiling): each play space is one 60°/120° diamond. **Hex patch:** `style`: `rhombille` with `minWidth` and `maxWidth` like `hex-of-hex` (same underlying hex lattice, three rhombi per hex cell); supports `half` and `alternatingSymmetry` like other `hex-of-*` boards. **Rectangular slab:** `width` and `height` (counts of underlying hex cells; three rhombi per cell) — do not combine with `minWidth`/`maxWidth`. Default slab (`rhombille` + `width`/`height`) uses a slanted lattice like [`hex-slanted`](/renderer/boards/). For a straighter “hex field” silhouette, use `rhombille-even` or `rhombille-odd` (alternate-row inset, like [`hex-even-p`](/renderer/boards/) / [`hex-odd-p`](/renderer/boards/)). `pieces` uses comma-separated rows with variable length when set; use `pieces: null` for an empty board. No edge coordinate labels yet (indexing only).
 
 {% renderWidget "samples/board-rhombille.json" %}
+
+Even-row field slab (`rhombille-even`, 5×5 hex cells):
+
+{% renderWidget "samples/board-rhombille-even.json" %}
 
 ### `hex-of-hex`
 

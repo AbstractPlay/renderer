@@ -144,6 +144,11 @@
     "description": "Rhombille tiling (cube tessellation) on a symmetric hexagonal patch (<code>minWidth: 3</code>, <code>maxWidth: 5</code>). One cell per diamond; <code>pieces</code> uses comma-separated rows like <code>gipf</code> when populated. Coordinate labels are omitted on this style for now.",
     "render": "{\"board\":{\"style\":\"rhombille\",\"minWidth\":3,\"maxWidth\":5},\"pieces\":null}"
   },
+  "board-rhombille-even": {
+    "name": "Boards: Rhombille even field (5×5)",
+    "description": "Rectangular rhombille slab with alternate-row inset (<code>rhombille-even</code>), like hex fields. Compare <code>rhombille</code> + <code>width</code>/<code>height</code> (slanted) in your own JSON.",
+    "render": "{\"board\":{\"style\":\"rhombille-even\",\"width\":5,\"height\":5},\"pieces\":null}"
+  },
   "board-gipf": {
     "name": "Boards: GIPF",
     "description": "Same grid as <code>hex-of-tri</code> with perimeter dot-to-dot chords removed and dots drawn on the outer ring. Standard size is <code>minWidth: 5</code>, <code>maxWidth: 9</code>; use <code>rotate</code> and label options for column notation.",
