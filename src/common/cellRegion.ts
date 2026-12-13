@@ -1,4 +1,5 @@
 import { IPoint, Poly } from "../grids/index.js";
+import { boundaryLoopsFromCellPolys } from "./cellRegionBoundary.js";
 import { polyToTurfRing, unionPolyFeatures } from "./polys.js";
 import type { Feature, MultiPolygon, Polygon } from "@turf/helpers";
 
@@ -84,8 +85,31 @@ export function resolveCellRegion(
         return ringsFromPolygonCoords([ring]);
     }
 
+    const walked = boundaryLoopsFromCellPolys(cellPolys);
+    if (walked !== undefined && walked.loops.length === 1) {
+        const outer = walked.loops[0]!;
+        return { rings: [outer], outlineRings: [outer] };
+    }
+    if (walked !== undefined && walked.loops.length > 1) {
+        const outer = walked.loops.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
+        return {
+            rings: walked.loops,
+            outlineRings: [outer],
+        };
+    }
+
     const union = unionPolyFeatures(cellPolys);
     return ringsFromUnionFeature(union);
+}
+
+function ringArea(ring: IPoint[]): number {
+    let a = 0;
+    for (let i = 0; i < ring.length; i++) {
+        const p = ring[i]!;
+        const q = ring[(i + 1) % ring.length]!;
+        a += p.x * q.y - q.x * p.y;
+    }
+    return Math.abs(a) * 0.5;
 }
 
 export function polygonPointsAttr(rings: IPoint[][]): string {

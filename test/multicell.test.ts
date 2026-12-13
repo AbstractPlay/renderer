@@ -133,4 +133,30 @@ describe("multicell renderer", () => {
         expect(multiCount).to.equal(2);
         expect(defaultCount).to.equal(4);
     });
+
+    it("draws one enter union on 8×9 rhombille hex (Residuel regression cells)", () => {
+        const cells: RowCol[] = [
+            { row: 6, col: 7 },
+            { row: 6, col: 8 },
+            { row: 5, col: 4 },
+        ];
+        const json: APRenderRep = {
+            renderer: "multicell",
+            options: ["hide-labels"],
+            board: { style: "rhombille-even", width: 8, height: 9 },
+            legend: {},
+            pieces: [{ cells, colour: 2 }],
+            annotations: [{ type: "enter", targets: cells }],
+        };
+        const draw = makeDraw();
+        new MulticellRenderer().render(json, draw, baseOptions);
+        expect(enterAnnotationPolygonCount(draw)).to.equal(2);
+        const region = resolveCellRegion(cells, rhombilleFromHexSlab({
+            gridWidth: 8,
+            gridHeight: 9,
+            cellSize: 50,
+            layout: "even",
+        }).polys);
+        expect(region.outlineRings[0]!).to.have.length(6);
+    });
 });

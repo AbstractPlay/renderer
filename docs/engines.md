@@ -110,7 +110,7 @@ Gives the game designer complete fine-grained control over placement of elements
 The **`multicell`** renderer (alias **`multicell-square`**) places spanning pieces on the playfield:
 
 - **Glyph rectangle** — `glyph`, `row`, `col`, optional `width` / `height`: stretches a legend glyph to a rectangle on **`squares*`** boards (Fightopia-style).
-- **Cell fill** — `cells` (contiguous `{row,col}` list) and `colour`: unions cell polygons into one solid region (for example a hex token over three **`rhombille*`** diamonds). Non-contiguous cells throw at render time.
+- **Cell fill** — `cells` (contiguous `{row,col}` list) and `colour`: unions cell polygons into one solid region (for example a hex token over three **`rhombille*`** diamonds). Non-contiguous cells throw at render time. Outlines use a shared-edge boundary walk on the cell polygons (not the raw Turf union vertex ring), so dashed highlights follow the outer perimeter only.
 
 On **`multicell` only**, `enter` / `exit` annotations with **multiple** `targets` draw **one** dashed outline around the union of those cells; other renderers still stroke each cell separately.
 

@@ -9,6 +9,10 @@ Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0
 
 ## [1.0.0-ci] - 2026-12-13
 
+### Fixed
+
+- **Multicell cell unions** — `resolveCellRegion` outlines (fills and multi-target `enter` / `exit`) use a shared-edge boundary walk instead of the raw Turf union outer ring, so rhombille hex tokens and other contiguous regions stroke a clean perimeter (no spurious interior chords).
+
 ### Added
 
 - **`multicell` renderer** — generalizes **`multicell-square`** (permanent alias): glyph rectangles on **`squares*`** unchanged, plus **`cells`** + **`colour`** fill overlays from contiguous cell unions (e.g. hex tokens on **`rhombille*`**). Multi-target **`enter`** / **`exit`** annotations outline the union on **`multicell`** only. Playground **`niche-multicell-rhombille`**; sample [niche-multicell-rhombille.json](/renderer/samples/niche-multicell-rhombille.json).
