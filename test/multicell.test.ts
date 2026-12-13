@@ -104,6 +104,31 @@ describe("multicell renderer", () => {
         expect(fills.length).to.equal(1);
     });
 
+    it("multicell fill pieces call boardClick with nearest cell and id or colour", () => {
+        const cells = findRhombilleTriple().slice(0, 1);
+        const json: APRenderRep = {
+            renderer: "multicell",
+            board: { style: "rhombille-even", width: 4, height: 4 },
+            legend: {},
+            pieces: [{ cells, colour: 2 }],
+        };
+        const draw = makeDraw();
+        let seen: { row: number; col: number; piece: string } | undefined;
+        const options = {
+            ...baseOptions,
+            boardClick: (row: number, col: number, piece: string) => {
+                seen = { row, col, piece };
+            },
+        };
+        new MulticellRenderer().render(json, draw, options);
+        const poly = draw.findOne("#pieces polygon");
+        expect(poly).to.not.equal(null);
+        expect(poly!.attr("pointer-events")).to.not.equal("none");
+        const box = poly!.rbox(draw);
+        poly!.fire("click", { clientX: box.cx, clientY: box.cy });
+        expect(seen).to.deep.equal({ row: cells[0]!.row, col: cells[0]!.col, piece: "2" });
+    });
+
     it("uses a single union outline for multi-target enter on multicell only", () => {
         const annotation = {
             type: "enter" as const,

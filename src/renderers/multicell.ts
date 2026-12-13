@@ -10,6 +10,8 @@ import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
 import { IRendererOptionsIn, RendererBase } from "./_base.js";
 import { usePieceAt } from "../common/plotting.js";
 import { polygonPointsAttr, resolveCellRegion } from "../common/cellRegion.js";
+import { ptDistance } from "../common/plotting.js";
+import { boardClickLocalPoint } from "../boards/index.js";
 export function isMulticellPieceGlyph(piece: MulticellPiece): piece is MulticellPieceGlyph {
     return "glyph" in piece;
 }
@@ -124,7 +126,7 @@ export class MulticellRenderer extends RendererBase {
                     }
                     this.renderGlyphPiece(group, piece, squareCornerGrid);
                 } else if (isMulticellPieceFill(piece)) {
-                    this.renderFillPiece(group, piece, boardPolys!);
+                    this.renderFillPiece(group, piece, boardPolys!, annotationGrid);
                 } else {
                     throw new Error("Invalid multicell piece.");
                 }
@@ -171,15 +173,66 @@ export class MulticellRenderer extends RendererBase {
         const cx = tlx + realwidth / 2;
         const cy = tly + realheight / 2;
         const use = group.use(svg).width(realwidth).height(realheight).center(cx, cy);
-        if (piece.id !== undefined && this.options.boardClick !== undefined) {
+        if (this.fillPiecesClickable()) {
+            const payload = piece.id ?? piece.glyph;
             use.click((e: Event) => {
-                this.options.boardClick!(row, col, piece.id!);
-                e.stopPropagation();
+                this.options.boardClick!(row, col, payload);
+                e.stopPropagation?.();
             });
         }
     }
 
-    private renderFillPiece(group: SVGG, piece: MulticellPieceFill, polys: Poly[][]): void {
+    private fillPiecesClickable(): boolean {
+        return (
+            this.options.boardClick !== undefined
+            && (this.json?.options === undefined || !this.json.options.includes("no-piece-click"))
+        );
+    }
+
+    private fillPieceClickPayload(piece: MulticellPieceFill): string {
+        if (piece.id !== undefined) {
+            return piece.id;
+        }
+        const colour = piece.colour;
+        if (typeof colour === "number" || typeof colour === "string") {
+            return String(colour);
+        }
+        if (typeof colour === "object" && colour !== null && "palette" in colour) {
+            return String((colour as { palette: number }).palette);
+        }
+        return String(this.resolveColour(colour));
+    }
+
+    private nearestCellInFill(
+        cells: { row: number; col: number }[],
+        grid: GridPoints,
+        clientX: number,
+        clientY: number,
+    ): { row: number; col: number } {
+        const board = this.rootSvg!.findOne("#board") as SVGG;
+        const clicked = boardClickLocalPoint(board, clientX, clientY);
+        let best = cells[0]!;
+        let bestDist = Infinity;
+        for (const c of cells) {
+            const pt = grid[c.row]?.[c.col];
+            if (pt === undefined) {
+                continue;
+            }
+            const dist = ptDistance(pt.x, pt.y, clicked.x, clicked.y);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    private renderFillPiece(
+        group: SVGG,
+        piece: MulticellPieceFill,
+        polys: Poly[][],
+        grid: GridPoints,
+    ): void {
         const cells = piece.cells.map((c) => {
             if (c.row === undefined || c.col === undefined) {
                 throw new Error("Each cell in a multicell fill piece requires `row` and `col`.");
@@ -194,11 +247,13 @@ export class MulticellRenderer extends RendererBase {
             .fill(fillColour)
             .stroke("none")
             .attr("fill-rule", "evenodd");
-        if (piece.id !== undefined && this.options.boardClick !== undefined) {
-            const anchor = cells[0]!;
+        if (this.fillPiecesClickable()) {
+            const payload = this.fillPieceClickPayload(piece);
             poly.click((e: Event) => {
-                this.options.boardClick!(anchor.row, anchor.col, piece.id!);
-                e.stopPropagation();
+                const mouse = e as MouseEvent;
+                const hit = this.nearestCellInFill(cells, grid, mouse.clientX, mouse.clientY);
+                this.options.boardClick!(hit.row, hit.col, payload);
+                e.stopPropagation?.();
             });
         }
         void poly;
