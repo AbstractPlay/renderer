@@ -156,15 +156,15 @@ export function boundaryLoopsFromCellPolys(polys: Poly[]): BoundaryWalkResult | 
             }
             const nextKey = neighbors[0] === prevKey ? neighbors[1]! : neighbors[0]!;
             const stepKey = undirectedEdgeKey(pointStore.get(prevKey)!, pointStore.get(curKey)!);
-            if (!usedEdges.has(stepKey)) {
-                usedEdges.add(stepKey);
-            }
+            usedEdges.add(stepKey);
             prevKey = curKey;
             curKey = nextKey;
             if (loopKeys.length > boundaryAdj.size + 1) {
                 return undefined;
             }
         }
+
+        usedEdges.add(undirectedEdgeKey(pointStore.get(prevKey)!, pointStore.get(ka)!));
 
         loops.push(simplifyCollinearRing(loopKeys.map((k) => pointStore.get(k)!)));
     }

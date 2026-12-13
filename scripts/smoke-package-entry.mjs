@@ -33,6 +33,7 @@ try {
     if (!(sheets instanceof Map) || sheets.size === 0) {
         throw new Error("build/index.js missing sheets map");
     }
+    await import(pathToFileURL(path.join(ROOT, "build", "common", "cellRegionBoundary.js")).href);
     console.log("smoke-package-entry: import(build/index.js) OK");
 } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

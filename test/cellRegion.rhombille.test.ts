@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { rhombilleFromHexSlab } from "../src/grids/rhombille.js";
-import { boundaryEdgeCount } from "../src/common/cellRegionBoundary.js";
+import { boundaryEdgeCount, boundaryLoopsFromCellPolys } from "../src/common/cellRegionBoundary.js";
 import { resolveCellRegion } from "../src/common/cellRegion.js";
 import type { RowCol } from "../src/common/cellRegion.js";
 import type { Poly } from "../src/grids/index.js";
@@ -27,7 +27,21 @@ describe("resolveCellRegion rhombille", () => {
         const region = resolveCellRegion(residuelRegression, polys);
         expect(region.outlineRings).to.have.length(1);
         expect(region.outlineRings[0]!).to.have.length(6);
+        expect(region.rings).to.have.length(1);
         expect(region.rings[0]!).to.have.length(6);
+        const walked = boundaryLoopsFromCellPolys(polysForCells(polys, residuelRegression));
+        expect(walked!.loops).to.have.length(1);
+    });
+
+    it("outlines enter annotation cells k7,l13,l14 as one six-vertex ring", () => {
+        const bobEnter: RowCol[] = [
+            { row: 7, col: 6 },
+            { row: 6, col: 12 },
+            { row: 6, col: 13 },
+        ];
+        const region = resolveCellRegion(bobEnter, polys);
+        expect(region.rings).to.have.length(1);
+        expect(region.outlineRings[0]!).to.have.length(6);
     });
 
     it("gives six-vertex outlines for rhombille hex footprints on 8×9", function () {

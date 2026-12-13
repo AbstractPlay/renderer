@@ -149,7 +149,14 @@ describe("multicell renderer", () => {
             annotations: [{ type: "enter", targets: cells }],
         };
         const draw = makeDraw();
-        new MulticellRenderer().render(json, draw, baseOptions);
+        new MulticellRenderer().render(json, draw, {
+            ...baseOptions,
+            useDefaults: [1, 2],
+            playerPalette: [
+                { kind: "colour", value: "#2196f3" },
+                { kind: "colour", value: "#f44336" },
+            ],
+        });
         expect(enterAnnotationPolygonCount(draw)).to.equal(2);
         const region = resolveCellRegion(cells, rhombilleFromHexSlab({
             gridWidth: 8,
@@ -158,5 +165,82 @@ describe("multicell renderer", () => {
             layout: "even",
         }).polys);
         expect(region.outlineRings[0]!).to.have.length(6);
+    });
+
+    it("fills residuel multicell pieces with custom player colours (six-point regions)", () => {
+        const cells: RowCol[] = [
+            { row: 6, col: 7 },
+            { row: 6, col: 8 },
+            { row: 5, col: 4 },
+        ];
+        const json: APRenderRep = {
+            renderer: "multicell",
+            options: ["hide-labels"],
+            board: { style: "rhombille-even", width: 8, height: 9, rotate: 30 },
+            legend: {},
+            pieces: [{
+                cells,
+                colour: { func: "custom", default: 2, palette: 2 },
+            }],
+        };
+        const draw = makeDraw();
+        new MulticellRenderer().render(json, draw, {
+            ...baseOptions,
+            coloursGlobal: false,
+            useDefaults: [1, 2],
+            playerPalette: [
+                { kind: "colour", value: "#2196f3" },
+                { kind: "colour", value: "#f44336" },
+            ],
+        });
+        expect(draw.find("#pieces polygon").length).to.equal(1);
+        const region = resolveCellRegion(cells, rhombilleFromHexSlab({
+            gridWidth: 8,
+            gridHeight: 9,
+            cellSize: 50,
+            layout: "even",
+        }).polys);
+        expect(region.outlineRings[0]!).to.have.length(6);
+        expect(region.rings).to.have.length(1);
+        const fillRule = draw.find("#pieces polygon").attr("fill-rule");
+        expect(fillRule === "evenodd" || (Array.isArray(fillRule) && fillRule[0] === "evenodd")).to.equal(true);
+    });
+
+    it("fills carved residuel hex boards with the same six-point region as enter outlines", () => {
+        const cells: RowCol[] = [
+            { row: 6, col: 7 },
+            { row: 6, col: 8 },
+            { row: 5, col: 4 },
+        ];
+        const json: APRenderRep = {
+            renderer: "multicell",
+            options: ["hide-labels"],
+            board: {
+                style: "rhombille-even",
+                width: 8,
+                height: 9,
+                rotate: 30,
+                blocked: [{ row: 0, col: 0 }, { row: 8, col: 0 }],
+            },
+            legend: {},
+            pieces: [{ cells, colour: 1 }],
+        };
+        const draw = makeDraw();
+        new MulticellRenderer().render(json, draw, {
+            ...baseOptions,
+            useDefaults: [1, 2],
+            playerPalette: [
+                { kind: "colour", value: "#2196f3" },
+                { kind: "colour", value: "#f44336" },
+            ],
+        });
+        const region = resolveCellRegion(cells, rhombilleFromHexSlab({
+            gridWidth: 8,
+            gridHeight: 9,
+            cellSize: 50,
+            layout: "even",
+        }).polys);
+        expect(region.rings[0]!).to.have.length(6);
+        expect(draw.find("#pieces polygon").length).to.be.greaterThan(0);
     });
 });

@@ -12,6 +12,7 @@ Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0
 ### Fixed
 
 - **Multicell cell unions** — `resolveCellRegion` outlines (fills and multi-target `enter` / `exit`) use a shared-edge boundary walk instead of the raw Turf union outer ring, so rhombille hex tokens and other contiguous regions stroke a clean perimeter (no spurious interior chords).
+- **Boundary walk loops** — mark the closing edge when tracing a loop so each boundary is emitted once (fixes duplicate subpaths and parity glitches on hex fills).
 
 ### Added
 
