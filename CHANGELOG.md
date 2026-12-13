@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0.0-beta`. CI publishes tarballs as `1.0.0-ci-<GitHub Actions run id>.0` (see `.github/workflows/node-dev.js.yml` and `node-prod.js.yml`). Entries below are grouped by theme and approximate ship window; the exact CI build is whichever workflow run produced the artifact you installed.
 
+## [1.0.0-ci] - 2026-12-13
+
+### Added
+
+- **`multicell` renderer** — generalizes **`multicell-square`** (permanent alias): glyph rectangles on **`squares*`** unchanged, plus **`cells`** + **`colour`** fill overlays from contiguous cell unions (e.g. hex tokens on **`rhombille*`**). Multi-target **`enter`** / **`exit`** annotations outline the union on **`multicell`** only. Playground **`niche-multicell-rhombille`**; sample [niche-multicell-rhombille.json](/renderer/samples/niche-multicell-rhombille.json).
+
 ## [1.0.0-ci] - 2026-12-12
 
 ### Added

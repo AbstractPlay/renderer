@@ -72,6 +72,7 @@ import { buildCustomGlyphSymbol } from "../glyphs/loadCustomGlyphSymbol.js";
 import { applyProceduralShadedPaint, isOrbShadingProfile } from "../glyphs/procedural/orbShading.js";
 import { applyProceduralMarbledPaint, isMarbledShadingProfile } from "../glyphs/procedural/marbledShading.js";
 import tinycolor from "tinycolor2";
+import { polygonPointsAttr, resolveCellRegion, type RowCol } from "../common/cellRegion.js";
 import { unionPolys } from "../common/polys.js";
 import { hex2rgb, rgb2hex, afterOpacity, lighten } from "../common/colours.js";
 import { labelDisplayText } from "../common/renderLabel.js";
@@ -1484,6 +1485,8 @@ export abstract class RendererBase {
         annotations?: AnnotationBasic[];
         notesParent?: SVGG;
         show?: boolean;
+        /** When true, `enter`/`exit` with multiple targets outline the union of contiguous cells (multicell renderer). */
+        multiTargetEnterExitUnion?: boolean;
     }) {
         if ( (this.json === undefined) || (this.rootSvg === undefined) ) {
             throw new Error("Object in an invalid state!");
@@ -1751,7 +1754,27 @@ export abstract class RendererBase {
                     if ( ("opacity" in note) && note.opacity !== undefined) {
                         opacity = note.opacity;
                     }
-                    for (const node of (note.targets as ITarget[])) {
+                    const enterTargets = note.targets as ITarget[];
+                    if (
+                        opts?.multiTargetEnterExitUnion === true
+                        && enterTargets.length > 1
+                        && polys !== undefined
+                    ) {
+                        this.drawEnterExitUnionRegion(
+                            notes,
+                            note,
+                            cloned,
+                            enterTargets,
+                            polys,
+                            colour,
+                            occludeColour,
+                            strokeWeight,
+                            dasharray,
+                            bgopacity,
+                            opacity,
+                        );
+                    } else {
+                    for (const node of enterTargets) {
                         // outline the polygon if provided
                         if (polys !== undefined && polys[node.row][node.col] !== undefined) {
                             const poly = polys[node.row][node.col];
@@ -1854,6 +1877,7 @@ export abstract class RendererBase {
                             }
                         }
                     }
+                    }
                 } else if ( (note.type !== undefined) && (note.type === "exit") ) {
                     let colour = this.options.colourContext.annotations;
                     if ( ("colour" in note) && (note.colour !== undefined) ) {
@@ -1879,7 +1903,27 @@ export abstract class RendererBase {
                     if ( ("opacity" in note) && note.opacity !== undefined) {
                         opacity = note.opacity;
                     }
-                    for (const node of (note.targets as ITarget[])) {
+                    const exitTargets = note.targets as ITarget[];
+                    if (
+                        opts?.multiTargetEnterExitUnion === true
+                        && exitTargets.length > 1
+                        && polys !== undefined
+                    ) {
+                        this.drawEnterExitUnionRegion(
+                            notes,
+                            note,
+                            cloned,
+                            exitTargets,
+                            polys,
+                            colour,
+                            occludeColour,
+                            strokeWeight,
+                            dasharray,
+                            bgopacity,
+                            opacity,
+                        );
+                    } else {
+                    for (const node of exitTargets) {
                         // outline the polygon if provided
                         if (polys !== undefined) {
                             const poly = polys[node.row][node.col];
@@ -1981,6 +2025,7 @@ export abstract class RendererBase {
                                     .attr({ 'pointer-events': 'none' });
                             }
                         }
+                    }
                     }
                 } else if ( (note.type !== undefined) && (note.type === "outline") ) {
                     let colour = this.options.colourContext.annotations;
@@ -5284,6 +5329,34 @@ export abstract class RendererBase {
                 }
             }
         }
+    }
+
+    protected drawEnterExitUnionRegion(
+        notes: SVGG,
+        note: AnnotationBasic,
+        cloned: Record<string, unknown>,
+        targets: RowCol[],
+        polys: (Poly | null)[][],
+        colour: string,
+        occludeColour: string,
+        strokeWeight: number,
+        dasharray: string | undefined,
+        bgopacity: number,
+        opacity: number,
+    ): void {
+        const region = resolveCellRegion(targets, polys);
+        const pointsAttr = polygonPointsAttr(region.outlineRings);
+        const stroke = { linecap: "round" as const, linejoin: "round" as const };
+        notes.polygon(pointsAttr)
+            .addClass(`aprender-annotation-${x2uid(cloned)}`)
+            .fill("none")
+            .stroke({ color: occludeColour, width: strokeWeight, ...stroke, opacity: bgopacity })
+            .attr({ "pointer-events": "none" });
+        notes.polygon(pointsAttr)
+            .addClass(`aprender-annotation-${x2uid(cloned)}`)
+            .fill("none")
+            .stroke({ color: colour, width: strokeWeight, dasharray, ...stroke, opacity })
+            .attr({ "pointer-events": "none" });
     }
 
     /** Solid under-stroke for enter/exit dashed outlines; matches board cell / backFill paint. */

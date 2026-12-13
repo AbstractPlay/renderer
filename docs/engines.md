@@ -14,7 +14,7 @@ The `renderer` property selects specialized layout engines. Default is `default`
 | `freespace` | Free placement coordinates |
 | `sowing-numerals` / `sowing-pips` | Mancala-style pits |
 | `conhex` | ConHex dot boards |
-| `multicell-square` | Rectangular piece groups |
+| `multicell` | Spanning pieces: glyph rectangles or multi-cell fills (`multicell-square` alias) |
 | `polyomino` | Polyomino placement |
 | `isometric` | Isometric 3D pieces |
 | `tree-pyramid` | Tree/pyramid layouts |
@@ -105,13 +105,20 @@ Gives the game designer complete fine-grained control over placement of elements
 
 {% renderWidget "samples/boards-conhex-dots.json" %}
 
-## Multicell square
+## Multicell
 
-Let's you stretch pieces across multiple cells (only rectangular configurations of cells supported).
+The **`multicell`** renderer (alias **`multicell-square`**) places spanning pieces on the playfield:
+
+- **Glyph rectangle** — `glyph`, `row`, `col`, optional `width` / `height`: stretches a legend glyph to a rectangle on **`squares*`** boards (Fightopia-style).
+- **Cell fill** — `cells` (contiguous `{row,col}` list) and `colour`: unions cell polygons into one solid region (for example a hex token over three **`rhombille*`** diamonds). Non-contiguous cells throw at render time.
+
+On **`multicell` only**, `enter` / `exit` annotations with **multiple** `targets` draw **one** dashed outline around the union of those cells; other renderers still stroke each cell separately.
 
 *Example games:* [Fightopia](https://play.abstractplay.com/games/fightopia)
 
 {% renderWidget "samples/niche-multicell.json" %}
+
+{% renderWidget "samples/niche-multicell-rhombille.json" %}
 
 ## Polyomino
 

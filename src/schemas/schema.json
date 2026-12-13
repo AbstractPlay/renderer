@@ -1442,7 +1442,7 @@
             "type": "object",
             "properties": {
                 "type": {
-                    "description": "The type of annotation. `move` draws an arrow between two cells. `eject` draws ever-growing arcs between a sequence of cells. `enter` and `exit` both draw a dotted line around cells. `dots` draws a small dot in the given cells. `outline` expects at least three points and draws a dotted line around the outer edge of the defined polygon.",
+                    "description": "The type of annotation. `move` draws an arrow between two cells. `eject` draws ever-growing arcs between a sequence of cells. `enter` and `exit` both draw a dotted line around cells; on the `multicell` renderer, multiple `targets` that form a contiguous region get a single outline around the union (other renderers stroke each cell separately). `dots` draws a small dot in the given cells. `outline` expects at least three points and draws a dotted line around the outer edge of the defined polygon.",
                     "enum": [
                         "move",
                         "eject",
@@ -1844,8 +1844,8 @@
                 }
             ]
         },
-        "multipiece": {
-            "description": "Schema for the `multicell-square` renderer. This deforms glyphs from the legend into rectangular areas anchored from the top-left cell (the x,y coordinates closest to 0,0) and in a given width and height. Pieces can be overlapped, with an order decided by z index (higher z indices will overlap lower ones).",
+        "multicellPieceGlyph": {
+            "description": "For the `multicell` / `multicell-square` renderer on `squares*` boards: deforms a legend glyph into a rectangle anchored at the top-left cell (`row`, `col` closest to the origin) with `width` and `height` in cells.",
             "type": "object",
             "properties": {
                 "glyph": {
@@ -1886,6 +1886,56 @@
                 "row"
             ],
             "additionalProperties": false
+        },
+        "multicellPieceFill": {
+            "description": "For the `multicell` renderer: solid fill over a contiguous set of playfield cells (union of cell polygons). Used on boards such as `rhombille*` where each cell has a `poly`. Cells must be edge-adjacent; the renderer throws if they are not.",
+            "type": "object",
+            "properties": {
+                "cells": {
+                    "description": "Playfield cells to fill, each identified by zero-based `row` and `col`.",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/rowCol"
+                    }
+                },
+                "colour": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/colourResolvable"
+                        }
+                    ]
+                },
+                "id": {
+                    "description": "A unique ID that should be passed to the click handler. If not provided, it will return an ID based on the other attributes.",
+                    "type": "string"
+                },
+                "z": {
+                    "description": "Determines the order of overlap. Higher z values will overlap lower ones.",
+                    "type": "number",
+                    "default": 0
+                }
+            },
+            "required": [
+                "cells",
+                "colour"
+            ],
+            "additionalProperties": false
+        },
+        "multicellPiece": {
+            "description": "Piece entry for the `multicell` / `multicell-square` renderer: either a stretched glyph rectangle on `squares*` boards or a solid multi-cell fill overlay.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/multicellPieceGlyph"
+                },
+                {
+                    "$ref": "#/$defs/multicellPieceFill"
+                }
+            ]
+        },
+        "multipiece": {
+            "description": "Alias for `multicellPieceGlyph` (legacy name).",
+            "$ref": "#/$defs/multicellPieceGlyph"
         },
         "freepiece": {
             "description": "Schema for the `freespace` renderer. This maps glyphs from the legend directly onto the playing field at given x,y coordinates, oriented in a specific direction. Pieces that fall outside of the visible field (defined by the board's `width`, `height`, and `origin` will not be visible. Any transformations applied in the legend (like rotation) are applied *before* any rotation caused by orientations given here.",
@@ -4622,6 +4672,7 @@
                 "sowing-numerals",
                 "sowing-pips",
                 "conhex",
+                "multicell",
                 "multicell-square",
                 "polyomino",
                 "isometric",
@@ -4738,7 +4789,7 @@
                 {
                     "type": "array",
                     "items": {
-                        "$ref": "#/$defs/multipiece"
+                        "$ref": "#/$defs/multicellPiece"
                     }
                 },
                 {

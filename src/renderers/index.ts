@@ -11,7 +11,7 @@ import { FreespaceRenderer } from "./freespace.js";
 import { SowingNumeralsRenderer } from "./sowingNumerals.js";
 import { SowingPipsRenderer } from "./sowingPips.js";
 import { ConhexRenderer } from "./conhex.js";
-import { MulticellSquareRenderer } from "./multicellSquare.js";
+import { MulticellRenderer } from "./multicell.js";
 import { PolyominoRenderer } from "./polyomino.js";
 import { IsometricRenderer } from "./isometric.js";
 import { TreePyramidRenderer } from "./treePyramid.js";
@@ -20,7 +20,8 @@ export {
     RendererBase as Renderer, DefaultRenderer, StackingOffsetRenderer, StackingTilesRenderer,
     StackingExpandingRenderer, HomeworldsOrigRenderer, HomeworldsRenderer, EntropyRenderer,
     FreespaceRenderer, SowingNumeralsRenderer, SowingPipsRenderer, ConhexRenderer,
-    MulticellSquareRenderer, PolyominoRenderer, IsometricRenderer, TreePyramidRenderer,
+    MulticellRenderer, MulticellRenderer as MulticellSquareRenderer,
+    PolyominoRenderer, IsometricRenderer, TreePyramidRenderer,
 };
 
 const renderers: (name: string) => RendererBase = (name) =>{
@@ -49,8 +50,9 @@ const renderers: (name: string) => RendererBase = (name) =>{
       return new SowingPipsRenderer();
     case ConhexRenderer.rendererName:
       return new ConhexRenderer();
-    case MulticellSquareRenderer.rendererName:
-      return new MulticellSquareRenderer();
+    case MulticellRenderer.rendererName:
+    case "multicell-square":
+      return new MulticellRenderer();
     case PolyominoRenderer.rendererName:
       return new PolyominoRenderer();
     case IsometricRenderer.rendererName:

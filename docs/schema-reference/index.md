@@ -39,7 +39,8 @@ Auto-generated from `schema.json`. Narrative documentation is in the other rende
 | `sowing-numerals` |
 | `sowing-pips` |
 | `conhex` |
-| `multicell-square` |
+| `multicell` |
+| `multicell-square` (alias) |
 | `polyomino` |
 | `isometric` |
 | `tree-pyramid` |

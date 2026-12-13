@@ -1,0 +1,38 @@
+{
+  "renderer": "multicell",
+  "options": ["hide-labels"],
+  "board": {
+    "style": "rhombille-even",
+    "width": 4,
+    "height": 4
+  },
+  "legend": {},
+  "pieces": [
+    {
+      "cells": [
+        { "row": 0, "col": 0 },
+        { "row": 0, "col": 1 },
+        { "row": 1, "col": 0 }
+      ],
+      "colour": 1
+    },
+    {
+      "cells": [
+        { "row": 0, "col": 2 },
+        { "row": 0, "col": 3 },
+        { "row": 1, "col": 1 }
+      ],
+      "colour": 2
+    }
+  ],
+  "annotations": [
+    {
+      "type": "enter",
+      "targets": [
+        { "row": 0, "col": 0 },
+        { "row": 0, "col": 1 },
+        { "row": 1, "col": 0 }
+      ]
+    }
+  ]
+}

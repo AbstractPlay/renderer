@@ -420,6 +420,10 @@ export type PiecesHomeworlds = string[][];
  */
 export type PiecesTree = [TreeNode, ...TreeNode[]];
 /**
+ * Piece entry for the `multicell` / `multicell-square` renderer: either a stretched glyph rectangle on `squares*` boards or a solid multi-cell fill overlay.
+ */
+export type MulticellPiece = MulticellPieceGlyph | MulticellPieceFill;
+/**
  * Per-area size multiplier on default hand/stash layout (`pieces` and `polyomino` areas). `1` keeps renderer defaults; `2` doubles slot pitch and piece draw size.
  */
 export type AreaLayoutScale = number;
@@ -539,6 +543,7 @@ export interface APRenderRep {
     | "sowing-numerals"
     | "sowing-pips"
     | "conhex"
+    | "multicell"
     | "multicell-square"
     | "polyomino"
     | "isometric"
@@ -587,7 +592,7 @@ export interface APRenderRep {
   /**
    * Describes what pieces are where. For the `entropy` renderer, the pieces should be laid out on a grid 14 cells wide, which the renderer will break up into the two different boards. For cobweb boards, the center space is the final row, by itself. And for the `sowing` boards, the end pits (if present) should also appear on a row by themselves, west first (left), then east (right).
    */
-  pieces: BoardPieces | PiecesHomeworlds | PiecesTree | Freepiece[] | Multipiece[] | Polypiece[];
+  pieces: BoardPieces | PiecesHomeworlds | PiecesTree | Freepiece[] | MulticellPiece[] | Polypiece[];
   /**
    * Areas are renderer-specific elements that are used and rendered in various ways.
    */
@@ -1806,9 +1811,9 @@ export interface Freepiece {
   orientation?: number;
 }
 /**
- * Schema for the `multicell-square` renderer. This deforms glyphs from the legend into rectangular areas anchored from the top-left cell (the x,y coordinates closest to 0,0) and in a given width and height. Pieces can be overlapped, with an order decided by z index (higher z indices will overlap lower ones).
+ * For the `multicell` / `multicell-square` renderer on `squares*` boards: deforms a legend glyph into a rectangle anchored at the top-left cell (`row`, `col` closest to the origin) with `width` and `height` in cells.
  */
-export interface Multipiece {
+export interface MulticellPieceGlyph {
   /**
    * The name of the glyph. Must appear in the legend. Can be composed and transformed just as for any other renderer.
    */
@@ -1835,6 +1840,26 @@ export interface Multipiece {
   height?: number;
   /**
    * Determines the order of overlap. Higher z values will overlap lower ones. Objects with equal z values will be rendered in the order of declaration (later objects will overlap earlier ones).
+   */
+  z?: number;
+}
+/**
+ * For the `multicell` renderer: solid fill over a contiguous set of playfield cells (union of cell polygons). Used on boards such as `rhombille*` where each cell has a `poly`. Cells must be edge-adjacent; the renderer throws if they are not.
+ */
+export interface MulticellPieceFill {
+  /**
+   * Playfield cells to fill, each identified by zero-based `row` and `col`.
+   *
+   * @minItems 1
+   */
+  cells: [RowCol, ...RowCol[]];
+  colour: ColourResolvable;
+  /**
+   * A unique ID that should be passed to the click handler. If not provided, it will return an ID based on the other attributes.
+   */
+  id?: string;
+  /**
+   * Determines the order of overlap. Higher z values will overlap lower ones.
    */
   z?: number;
 }
@@ -2241,7 +2266,7 @@ export interface AreaTrack {
  */
 export interface AnnotationBasic {
   /**
-   * The type of annotation. `move` draws an arrow between two cells. `eject` draws ever-growing arcs between a sequence of cells. `enter` and `exit` both draw a dotted line around cells. `dots` draws a small dot in the given cells. `outline` expects at least three points and draws a dotted line around the outer edge of the defined polygon.
+   * The type of annotation. `move` draws an arrow between two cells. `eject` draws ever-growing arcs between a sequence of cells. `enter` and `exit` both draw a dotted line around cells; on the `multicell` renderer, multiple `targets` that form a contiguous region get a single outline around the union (other renderers stroke each cell separately). `dots` draws a small dot in the given cells. `outline` expects at least three points and draws a dotted line around the outer edge of the defined polygon.
    */
   type: "move" | "eject" | "enter" | "exit" | "dots" | "outline" | "glyph" | "line";
   /**
