@@ -305,6 +305,17 @@ Regenerate with `npm run glyph-catalog`. Machine-readable author JSON: `build/gl
 | piecepack | `piecepack-suit-spades` | fill (fill), border (stroke) | — |
 | piecepack | `piecepack-suit-stars` | fill (fill), border (fill+stroke) | — |
 | piecepack | `piecepack-suit-suns` | fill (fill), border (stroke) | — |
+| sleepers | `diversion` | fill (fill+stroke) | — |
+| sleepers | `double-agent` | fill (fill+stroke) | — |
+| sleepers | `immigration` | fill (fill+stroke) | — |
+| sleepers | `informant` | fill (fill+stroke) | — |
+| sleepers | `master-of-disguise` | fill (fill+stroke) | — |
+| sleepers | `militia` | fill (fill+stroke) | — |
+| sleepers | `police` | fill (fill+stroke) | — |
+| sleepers | `recruiter` | fill (fill+stroke) | — |
+| sleepers | `ringleader` | fill (fill+stroke) | — |
+| sleepers | `saboteur` | fill (fill+stroke) | — |
+| sleepers | `scientist` | fill (fill+stroke) | — |
 | streetcar | `cube-cat-plant` | fill (fill), border (fill+stroke) | — |
 | streetcar | `cube-lamp-cat` | fill (fill), border (fill+stroke) | — |
 | streetcar | `cube-person-lamp` | fill (fill), border (fill+stroke) | — |

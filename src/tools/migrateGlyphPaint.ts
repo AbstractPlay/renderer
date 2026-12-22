@@ -16,6 +16,7 @@ export const DEFAULT_SHEET_SEARCH_ORDER = [
     "looney",
     "piecepack",
     "chess",
+    "sleepers",
     "streetcar",
     "nato",
     "decktet",

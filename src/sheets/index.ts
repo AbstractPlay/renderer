@@ -13,6 +13,7 @@ import {
     LooneySheet,
     NatoSheet,
     PiecepackSheet,
+    SleepersSheet,
     StreetcarSheet,
 } from "./contact/index.js";
 
@@ -28,6 +29,7 @@ export {
     LooneySheet,
     NatoSheet,
     PiecepackSheet,
+    SleepersSheet,
     StreetcarSheet,
 };
 export type { ISheet };

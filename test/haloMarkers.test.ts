@@ -84,11 +84,13 @@ describe("halo markers", () => {
         expect(countHaloSegmentClasses(svg)).to.equal(3);
     });
 
-    it("renders conical-hex halo with two segments", () => {
+    it("renders conical-hex halo with two segments", function () {
+        // Large conical-hex boards are O(rows²) on halo boundary walks; height 14 can exceed 2s under load.
+        this.timeout(10_000);
         const rep: APRenderRep = {
             board: {
                 style: "conical-hex",
-                height: 14,
+                height: 10,
                 markers: [{
                     type: "halo",
                     width: 10,

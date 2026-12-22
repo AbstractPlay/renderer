@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-11-25T17:54:23.640Z",
+  "generated": "2026-12-22T16:43:17.374Z",
   "glyphs": {
     "core:arrowhead": {
       "sheet": "core",
@@ -4907,6 +4907,160 @@
             "stroke"
           ],
           "description": "Secondary outline, rim, or theme border band."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:diversion": {
+      "sheet": "sleepers",
+      "name": "diversion",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:double-agent": {
+      "sheet": "sleepers",
+      "name": "double-agent",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:immigration": {
+      "sheet": "sleepers",
+      "name": "immigration",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:informant": {
+      "sheet": "sleepers",
+      "name": "informant",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:master-of-disguise": {
+      "sheet": "sleepers",
+      "name": "master-of-disguise",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:militia": {
+      "sheet": "sleepers",
+      "name": "militia",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:police": {
+      "sheet": "sleepers",
+      "name": "police",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:recruiter": {
+      "sheet": "sleepers",
+      "name": "recruiter",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:ringleader": {
+      "sheet": "sleepers",
+      "name": "ringleader",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:saboteur": {
+      "sheet": "sleepers",
+      "name": "saboteur",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
+        }
+      },
+      "colour2Slot": "border"
+    },
+    "sleepers:scientist": {
+      "sheet": "sleepers",
+      "name": "scientist",
+      "slots": {
+        "fill": {
+          "channels": [
+            "fill",
+            "stroke"
+          ],
+          "description": "Overlay mark ink (composite layers; tint with paint.fill or bestContrast)."
         }
       },
       "colour2Slot": "border"

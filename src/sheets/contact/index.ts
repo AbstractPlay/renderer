@@ -10,6 +10,7 @@ import { GnosticaSheet } from "./gnostica.js";
 import { LooneySheet } from "./looney.js";
 import { NatoSheet } from "./nato.js";
 import { PiecepackSheet } from "./piecepack.js";
+import { SleepersSheet } from "./sleepers.js";
 import { StreetcarSheet } from "./streetcar.js";
 
 export {
@@ -24,6 +25,7 @@ export {
     LooneySheet,
     NatoSheet,
     PiecepackSheet,
+    SleepersSheet,
     StreetcarSheet,
 };
 
@@ -35,6 +37,7 @@ export const contactSheets: ISheet[] = [
     DominoSheet,
     LooneySheet,
     PiecepackSheet,
+    SleepersSheet,
     StreetcarSheet,
     NatoSheet,
     DecktetSheet,

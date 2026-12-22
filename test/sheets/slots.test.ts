@@ -11,6 +11,7 @@ import { DominoSheet } from "../../src/sheets/contact/dominoes.js";
 import { LooneySheet } from "../../src/sheets/contact/looney.js";
 import { DecktetSheet } from "../../src/sheets/contact/decktet.js";
 import { GnosticaSheet } from "../../src/sheets/contact/gnostica.js";
+import { SleepersSheet } from "../../src/sheets/contact/sleepers.js";
 import { StreetcarSheet } from "../../src/sheets/contact/streetcar.js";
 import { NatoSheet } from "../../src/sheets/contact/nato.js";
 import { ExperimentalSheet } from "../../src/sheets/contact/experimental.js";
@@ -40,6 +41,7 @@ const SHEETS_BY_NAME: Record<string, ISheet> = {
     looney: LooneySheet,
     decktet: DecktetSheet,
     gnostica: GnosticaSheet,
+    sleepers: SleepersSheet,
     streetcar: StreetcarSheet,
 };
 
@@ -58,6 +60,7 @@ const SLOTTED_SHEET_NAMES = [
     "looney",
     "decktet",
     "gnostica",
+    "sleepers",
     "streetcar",
 ] as const;
 
