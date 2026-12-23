@@ -5,6 +5,7 @@ import { peripheralReferenceSides } from "../references/helpers.js";
 import { IRendererOptionsIn, RendererBase} from "./_base.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
 import { placeInlineLegendIcon } from "../common/plotting.js";
+import { piecesAreasUsePolymatrixIcons } from "../common/polymatrix.js";
 import { renderPolyominoAreas } from "./polyominoAreas.js";
 
 /**
@@ -138,12 +139,11 @@ export class DefaultRenderer extends RendererBase {
         placeInlineLegendIcon({ svg: this.rootSvg, piece, cellsize: this.cellsize, scalingFactor: 0.9 });
     }
 
-    /** Hex polymatrix stash entries need the polyomino hand slot layout (same as isometric). */
+    /** `polyomino` areas and `pieces` areas whose legend keys are polymatrix icons use the polyomino hand layout (PÜNCT stash). */
     protected piecesArea(box: SVGBox, opts?: { padding?: number; canvas?: Svg }): { newY: number | undefined; width: number | undefined } {
-        const hasPiecesAreas = this.json?.areas?.some((a) => a.type === "pieces") === true;
         const hasPolyomino = this.json?.areas?.some((a) => a.type === "polyomino") === true;
-        const hexPolymatrixHand = hasPiecesAreas && this.polymatrixLegendLattice() === "hex";
-        if (hasPolyomino || hexPolymatrixHand) {
+        const polymatrixHand = piecesAreasUsePolymatrixIcons(this.json);
+        if (hasPolyomino || polymatrixHand) {
             return renderPolyominoAreas.call(this, box, { dominoTilesUnsupported: true });
         }
         return super.piecesArea(box, opts);

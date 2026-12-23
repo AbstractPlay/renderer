@@ -6,7 +6,8 @@ import type {
     PolymatrixHexCell,
     PolymatrixCellGlyph,
 } from "../schemas/schema.js";
-import { isPolymatrixHex, polymatrixHexHasCellGlyphs } from "./polymatrixHex.js";
+import { isDominoTileRef, piecesAreaLegendKey } from "./dominoHand.js";
+import { isPolymatrixHex, isPolymatrixSquare, polymatrixHexHasCellGlyphs } from "./polymatrixHex.js";
 
 export type PolymatrixLegendLatticeInput = Pick<APRenderRep, "board">;
 
@@ -92,6 +93,32 @@ export function resolvePolymatrixCell(
  * Lattice for legend / staging polymatrix icons. Uses `board.style` when present;
  * otherwise square (e.g. `board: null` inline glyphs without a style hint).
  */
+/**
+ * True when a `pieces` area lists legend keys that are square or axial polymatrix matrices
+ * (PÜNCT stash, polyomino renderer samples), not sheet-glyph stacks on a hex board (Sleepers hand).
+ */
+export function piecesAreasUsePolymatrixIcons(rep: APRenderRep | undefined): boolean {
+    if (rep?.legend === undefined || rep.areas === undefined) {
+        return false;
+    }
+    for (const area of rep.areas) {
+        if (area.type !== "pieces") {
+            continue;
+        }
+        for (const p of area.pieces) {
+            if (isDominoTileRef(p)) {
+                continue;
+            }
+            const key = piecesAreaLegendKey(p);
+            const entry = rep.legend[key];
+            if (entry !== undefined && (isPolymatrixSquare(entry) || isPolymatrixHex(entry))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 export function resolvePolymatrixLegendLattice(rep: PolymatrixLegendLatticeInput | undefined): PolyLattice {
     if (rep === undefined) {
         return "square";

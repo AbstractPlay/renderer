@@ -35,6 +35,7 @@ import { effectiveRotatedPiece, generateIsoLintelOrSpacer, isoBoardPieceScale } 
 import { boardHexOrientation, isSpacerPiece, parseLintelPiece } from "./isometric/lintels.js";
 import { x2uid } from "../common/glyph2uid.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
+import { piecesAreasUsePolymatrixIcons } from "../common/polymatrix.js";
 import { renderPolyominoAreas } from "./polyominoAreas.js";
 import {
     isPolymatrixHex,
@@ -1968,10 +1969,9 @@ export class IsometricRenderer extends RendererBase {
     }
 
     protected piecesArea(box: import("@svgdotjs/svg.js").Box, opts?: {padding?: number, canvas?: import("@svgdotjs/svg.js").Svg}): {newY: number|undefined; width: number|undefined} {
-        const hasPiecesAreas = this.json?.areas?.some((a) => a.type === "pieces") === true;
         const hasPolyomino = this.json?.areas?.some((a) => a.type === "polyomino") === true;
-        const hexPolymatrixHand = hasPiecesAreas && this.polymatrixLegendLattice() === "hex";
-        if (hasPolyomino || hexPolymatrixHand) {
+        const polymatrixHand = piecesAreasUsePolymatrixIcons(this.json);
+        if (hasPolyomino || polymatrixHand) {
             const pad = opts?.padding ?? 0;
             return renderPolyominoAreas.call(this, box, { boardBottomExtra: pad, dominoTilesUnsupported: true });
         }

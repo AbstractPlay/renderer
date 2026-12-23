@@ -70,6 +70,7 @@ export {
     polymatrixOccupied,
     polymatrixLattice,
     resolvePolymatrixLegendLattice,
+    piecesAreasUsePolymatrixIcons,
     type PolyLattice,
 } from "./common/polymatrix.js";
 export {
