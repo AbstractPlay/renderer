@@ -1,5 +1,5 @@
 import { Element as SVGElement } from "@svgdotjs/svg.js";
-import { IPolyCircle, mancalaRound } from "../grids/index.js";
+import { IPolyCircle, mancalaRound, Poly } from "../grids/index.js";
 import { RendererBase } from "../renderers/_base.js";
 import { MarkerOutline } from "../schemas/schema.js";
 import { BoardReturn, createGridlineLayers } from "./index.js";
@@ -41,10 +41,20 @@ export const sowingRound = (ctx: RendererBase): BoardReturn => {
     // Get a grid of points
     const grid = mancalaRound({gridHeight: height, gridWidth: width, cellWidth: cellsize, cellHeight: cellsize * 1.5});
     const board = ctx.rootSvg.group().id("board");
+    const pitRadius = (cellsize * 0.85) / 2;
+    const polys: Poly[][] = [];
+    for (let row = 0; row < height - 1; row++) {
+        const polyRow: Poly[] = [];
+        for (let col = 0; col < width; col++) {
+            const { x, y } = grid[row]![col]!;
+            polyRow.push({ type: "circle", cx: x, cy: y, r: pitRadius });
+        }
+        polys.push(polyRow);
+    }
 
     const layers = createGridlineLayers(board);
     const gridlines = layers.root;
-    ctx.markBoard({svgGroup: gridlines, preGridLines: true, grid});
+    ctx.markBoard({ svgGroup: gridlines, preGridLines: true, grid, polys });
 
     // Add board labels
     let labelColour = ctx.options.colourContext.labels;
@@ -127,7 +137,7 @@ export const sowingRound = (ctx: RendererBase): BoardReturn => {
         }
     }
 
-    ctx.markBoard({svgGroup: gridlines, preGridLines: false, grid});
+    ctx.markBoard({ svgGroup: gridlines, preGridLines: false, grid, polys });
 
     // Calculate encompassing circle
     const baseRadius = cellsize / (2 * Math.sin(Math.PI / width));
@@ -142,5 +152,5 @@ export const sowingRound = (ctx: RendererBase): BoardReturn => {
         r: encompassingRadius,
     };
 
-    return {grid, boardFill};
+    return { grid, polys, boardFill };
 }

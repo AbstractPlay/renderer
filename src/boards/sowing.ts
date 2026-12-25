@@ -1,5 +1,5 @@
 import { Element as SVGElement } from "@svgdotjs/svg.js";
-import { IPoint, rectOfRects } from "../grids/index.js";
+import { IPoint, Poly, rectOfRects } from "../grids/index.js";
 import { MarkerOutline } from "../schemas/schema.js";
 import { RendererBase } from "../renderers/_base.js";
 import { BoardReturn, createGridlineLayers, getBoardFill } from "./index.js";
@@ -19,6 +19,7 @@ export const sowing = (ctx: RendererBase): BoardReturn => {
     const width: number = ctx.json.board.width;
     const height: number = ctx.json.board.height;
     const cellsize = ctx.cellsize;
+    const shrinkage = 0.75;
     let endpits = true;
     if ( ("showEndPits" in ctx.json.board) && (ctx.json.board.showEndPits === false) )  {
         endpits = false;
@@ -70,9 +71,30 @@ export const sowing = (ctx: RendererBase): BoardReturn => {
         .move(0 - (cellsize / 2), 0 - (cellsize / 2))
         .fill({color: cellFill, opacity: cellOpacity});
 
-    ctx.markBoard({svgGroup: gridlines, preGridLines: true, grid, gridExpanded});
+    const polys: Poly[][] = [];
+    for (let row = 0; row < height; row++) {
+        const polyRow: Poly[] = [];
+        for (let col = 0; col < width; col++) {
+            const { x, y } = grid[row][col]!;
+            const half = (cellsize * shrinkage) / 2;
+            if (squarePits.find((o) => o.row === row && o.col === col) !== undefined) {
+                polyRow.push({
+                    type: "poly",
+                    points: [
+                        { x: x - half, y: y - half },
+                        { x: x + half, y: y - half },
+                        { x: x + half, y: y + half },
+                        { x: x - half, y: y + half },
+                    ],
+                });
+            } else {
+                polyRow.push({ type: "circle", cx: x, cy: y, r: half });
+            }
+        }
+        polys.push(polyRow);
+    }
 
-    const shrinkage = 0.75;
+    ctx.markBoard({ svgGroup: gridlines, preGridLines: true, grid, gridExpanded, polys });
     // Add board labels
     let labelColour = ctx.options.colourContext.labels;
     if ( ("labelColour" in ctx.json.board) && (ctx.json.board.labelColour !== undefined) ) {
@@ -277,7 +299,7 @@ export const sowing = (ctx: RendererBase): BoardReturn => {
             .stroke({width: baseStroke, color: baseColour, opacity: baseOpacity, linecap: "round", linejoin: "round"});
     }
 
-    ctx.markBoard({svgGroup: gridlines, preGridLines: false, grid, gridExpanded});
+    ctx.markBoard({ svgGroup: gridlines, preGridLines: false, grid, gridExpanded, polys });
 
-    return {grid};
+    return { grid, polys };
 }

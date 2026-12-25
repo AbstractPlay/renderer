@@ -131,6 +131,8 @@ REGISTRY["rhombille-odd"] = NO_CUSTOMIZE;
 REGISTRY["squares-diamonds"] = NO_CUSTOMIZE;
 REGISTRY["squares-diamonds-checkered"] = NO_CUSTOMIZE;
 REGISTRY["pegboard"] = entryPegboard();
+REGISTRY["sowing"] = entryPegboard();
+REGISTRY["sowing-round"] = entryPegboard();
 REGISTRY["vertex-fanorona"] = NO_CUSTOMIZE;
 REGISTRY["eleven"] = {
     compatibilityGroup: "none",

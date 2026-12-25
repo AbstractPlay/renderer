@@ -53,6 +53,25 @@ const diffusionSowingFixture = (): APRenderRep => ({
     pieces: "3,3,3,3,3,3\n3,3,3,3,3,3",
 });
 
+const sowingFloodFixture = (): APRenderRep => ({
+    renderer: "sowing-numerals",
+    board: {
+        style: "sowing",
+        width: 4,
+        height: 2,
+        showEndPits: false,
+        markers: [
+            {
+                type: "flood",
+                colour: "_context_fill",
+                opacity: 0.5,
+                points: [{ row: 0, col: 3 }, { row: 1, col: 2 }],
+            },
+        ],
+    },
+    pieces: "1,1,1,1\n1,1,1,1",
+});
+
 const squaresFloodFixture = (): APRenderRep => ({
     board: {
         style: "squares-checkered",
@@ -93,6 +112,18 @@ describe("belowGrid markers above board fill", () => {
         const shading = belowLayer.find("polygon")[0] as SVGElement;
         const fillOpacity = parseFloat(shading.attr("fill-opacity") ?? shading.attr("opacity") ?? "1");
         expect(fillOpacity).to.be.greaterThan(0);
+    });
+
+    it("draws flood markers inside sowing pit geometry", () => {
+        const draw = makeDraw();
+        const renderer = new SowingNumeralsRenderer();
+        renderer.render(sowingFloodFixture(), draw, baseOptions);
+
+        const gridlines = draw.findOne("#gridlines") as SVGElement;
+        const below = gridlines.findOne("#gridlines-below") as SVGElement;
+        expect(below).to.not.equal(null);
+        const floods = below.find("circle").filter((el) => el.attr("fill") !== "none");
+        expect(floods.length).to.equal(2);
     });
 
     it("should draw belowGrid flood above gridlines fill layer on squares boards", () => {

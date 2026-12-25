@@ -117,6 +117,8 @@ describe("boardChrome registry", () => {
     it("hex-of-hex supports flood markers; hex-of-tri does not", () => {
         expect(markerSupportedOnStyle("hex-of-hex", "flood")).to.equal(true);
         expect(markerSupportedOnStyle("hex-of-tri", "flood")).to.equal(false);
+        expect(markerSupportedOnStyle("sowing", "flood")).to.equal(true);
+        expect(markerSupportedOnStyle("sowing", "outline")).to.equal(true);
         expect(markerSupportedOnStyle("hex-of-tri", "edge")).to.equal(true);
     });
 });
