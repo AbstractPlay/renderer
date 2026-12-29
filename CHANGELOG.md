@@ -17,6 +17,7 @@ Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0
 
 - **Polyomino hex playfield scale** — **`polymatrixHex`** placements on **`hex-of-hex`** use board-matched honeycomb dimensions (**`cellsize / 2`**), pointy playfield orientation (legend **`hex-poly-flat`** unchanged), and explicit **`use` width/height** so clusters match cell glyphs in the browser.
 - **Divided `buildPolyHex` clusters** — same-fill cells merge into strokeless compound paths; per-cell fills no longer use zero-width stroke (avoids hairline seams on internal edges).
+- **`hex-of-hex` polyomino outlines** — playfield exterior stroke uses the board **`strokeWeight`** (default 1) for every cluster size; legend/staging icons still scale stroke with icon layout.
 - **`sowing` / `sowing-round` boards** — pit geometry is exposed to the marker layer so **`flood`** fills render inside circular (or square) pits without recolouring pit outlines (e.g. rubbish / blocked pits in mancala games).
 
 ## [1.0.0-ci] - 2026-12-22

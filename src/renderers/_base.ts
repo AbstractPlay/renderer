@@ -5912,12 +5912,10 @@ export abstract class RendererBase {
         const layoutBox = polymatrixHexLayoutBox(matrix, dim, flat, offset, strokePad);
         const { minX, minY } = layoutBox;
         const edgeStroke = this.polymatrixEdgeStroke();
-        const exteriorStrokeW = polymatrixHexExteriorStrokeWidth(
-            matrix,
-            layoutBox,
-            dim,
-            edgeStroke.width,
-        );
+        const exteriorStrokeW =
+            playfieldCellSize !== undefined
+                ? edgeStroke.width
+                : polymatrixHexExteriorStrokeWidth(matrix, layoutBox, dim, edgeStroke.width);
         const legend = this.json.legend;
         const polygonMap = new Map<string, IPoint[]>();
         for (const g of geoms) {
@@ -6011,11 +6009,14 @@ export abstract class RendererBase {
         if (this.json === undefined) {
             throw new Error("No valid json found.");
         }
-        const width = 1;
+        let width = 1;
         let colour = this.options.colourContext.strokes;
         let opacity = 1;
         const board = this.json.board;
         if (board !== null && board !== undefined) {
+            if ("strokeWeight" in board && board.strokeWeight !== undefined) {
+                width = board.strokeWeight;
+            }
             if ("strokeColour" in board && board.strokeColour !== undefined) {
                 colour = this.resolveColour(board.strokeColour) as string;
             }

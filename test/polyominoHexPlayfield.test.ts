@@ -91,6 +91,45 @@ describe("polyomino renderer hex playfield", () => {
         expect(Number(pieceUse!.attr("width"))).to.be.closeTo(clusterW, 0.5);
     });
 
+    it("uses the same exterior stroke width for every playfield cluster", () => {
+        const json: APRenderRep = {
+            renderer: "polyomino",
+            board: { style: "hex-of-hex", minWidth: 5, maxWidth: 9 },
+            legend: {},
+            pieces: [
+                { row: 0, col: 0, matrix: [[0, 0, { fill: 1 }]] },
+                {
+                    row: 5,
+                    col: 1,
+                    matrix: [
+                        [0, 2, { fill: 1 }],
+                        [1, 2, { fill: 1 }],
+                        [2, 1, { fill: 1 }],
+                        [3, 0, { fill: 1 }],
+                        [0, 1, { fill: 1 }],
+                    ],
+                },
+            ],
+        };
+        const draw = makeDraw();
+        render(json, { target: draw, staticAnimations: true });
+        const strokeWs: number[] = [];
+        for (const use of draw.find("#pieces use")) {
+            const href = (use.attr("href") ?? use.attr("xlink:href")) as string;
+            const nested = draw.findOne(href)!;
+            for (const p of nested.find("path")) {
+                if ((p.attr("fill") ?? "none") === "none") {
+                    strokeWs.push(Number(p.attr("stroke-width")));
+                }
+            }
+        }
+        expect(strokeWs.length).to.be.at.least(2);
+        for (const w of strokeWs) {
+            expect(w).to.equal(strokeWs[0]);
+        }
+        expect(strokeWs[0]).to.equal(1);
+    });
+
     it("rejects square polymatrix on hex boards", () => {
         const json: APRenderRep = {
             renderer: "polyomino",
