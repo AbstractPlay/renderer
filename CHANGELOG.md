@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Since the `1.0.0-beta` release, the version in `package.json` has stayed at `1.0.0-beta`. CI publishes tarballs as `1.0.0-ci-<GitHub Actions run id>.0` (see `.github/workflows/node-dev.js.yml` and `node-prod.js.yml`). Entries below are grouped by theme and approximate ship window; the exact CI build is whichever workflow run produced the artifact you installed.
 
-## [1.0.0-ci] - 2026-12-25
+## [1.0.0-ci] - 2026-12-29
+
+### Added
+
+- **Polyomino renderer (`hex-of-hex`)** — flat playfield placements via **`Polypiece`** with **`polymatrixHex`** matrices (Four-style anchor + shape, seamless **`buildPolyHex`** clusters scaled to board hex geometry). Playground **`niche-polyomino-hex-flat`**.
 
 ### Fixed
 
+- **Polyomino hex playfield scale** — **`polymatrixHex`** placements on **`hex-of-hex`** use board-matched honeycomb dimensions (**`cellsize / 2`**), pointy playfield orientation (legend **`hex-poly-flat`** unchanged), and explicit **`use` width/height** so clusters match cell glyphs in the browser.
+- **Divided `buildPolyHex` clusters** — same-fill cells merge into strokeless compound paths; per-cell fills no longer use zero-width stroke (avoids hairline seams on internal edges).
 - **`sowing` / `sowing-round` boards** — pit geometry is exposed to the marker layer so **`flood`** fills render inside circular (or square) pits without recolouring pit outlines (e.g. rubbish / blocked pits in mancala games).
 
 ## [1.0.0-ci] - 2026-12-22

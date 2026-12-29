@@ -50,15 +50,77 @@ export function renderUsesFlatHexPolys(options: APRenderRep["options"]): boolean
 
 const defaultHexOffset: HexOffset = -1;
 
+/** `hex-of-hex` / `hex-of-cir` board hex geometry uses half the renderer `cellsize` (see `hexOfHex` board builder). */
+export function polymatrixHexPlayfieldCellSize(boardStyle: string, rendererCellsize: number): number {
+    if (boardStyle === "hex-of-hex" || boardStyle === "hex-of-cir") {
+        return rendererCellsize / 2;
+    }
+    return rendererCellsize;
+}
+
+/** Honeycomb orientation for `hex-of-hex` playfield clusters (pointy; legend uses `hex-poly-flat`). */
+export function polymatrixHexPlayfieldFlat(boardStyle: string, options?: APRenderRep["options"]): boolean {
+    if (boardStyle === "hex-of-hex" || boardStyle === "hex-of-cir") {
+        return false;
+    }
+    return renderUsesFlatHexPolys(options);
+}
+
+export function polymatrixHexLayoutBoxFromGeometries(
+    geoms: PolymatrixHexCellGeometry[],
+    strokePad: number = POLYHEX_ICON_STROKE_PAD,
+): { minX: number; minY: number; width: number; height: number } {
+    const pad = strokePad;
+    if (geoms.length === 0) {
+        return { minX: -pad, minY: -pad, width: pad * 2, height: pad * 2 };
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const { pts } of geoms) {
+        for (const p of pts) {
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
+        }
+    }
+    return {
+        minX: minX - pad,
+        minY: minY - pad,
+        width: maxX - minX + pad * 2,
+        height: maxY - minY + pad * 2,
+    };
+}
+
+export function polymatrixHexChainedExteriorPathsFromGeometries(
+    cells: PolymatrixHex,
+    geoms: PolymatrixHexCellGeometry[],
+    minX: number,
+    minY: number,
+    edgeEpsilon: number = 0,
+    exteriorAt?: (q: number, r: number) => number[],
+): string[] {
+    const polygonMap = polygonMapFromGeometries(geoms);
+    const edgesForCell =
+        exteriorAt ??
+        ((q: number, r: number): number[] =>
+            polymatrixCellExteriorEdgeIndices(polygonMap, q, r, edgeEpsilon));
+    const segments = polymatrixExteriorSegmentsFromPolygons(polygonMap, edgesForCell);
+    return chainExteriorSegmentsToPathD(segments, minX, minY);
+}
+
 export function polymatrixHexHoneycomb(
     cells: PolymatrixHex,
     cellSize: number,
     flat: boolean,
+    hexOffset: HexOffset = defaultHexOffset,
 ): { grid: Grid<Hex>; hexClass: ReturnType<typeof defineHex> } {
     const orientation = flat ? Orientation.FLAT : Orientation.POINTY;
     const hexClass = defineHex({
         orientation,
-        offset: defaultHexOffset,
+        offset: hexOffset,
         dimensions: cellSize,
     });
     const coords = cells.map(([q, r]) => ({ q, r }));
@@ -84,6 +146,24 @@ export function polymatrixHexOccupied(cells: PolymatrixHex, legend: Legend | und
         out.push({ q, r, desc, cell: resolved });
     }
     return out;
+}
+
+/** Axial coords of the polymatrixHex origin (minimum `q`, then minimum `r`). */
+export function polymatrixHexOriginCell(cells: PolymatrixHex): { q: number; r: number } {
+    let minQ = Infinity;
+    let minR = Infinity;
+    for (const triple of cells) {
+        const q = triple[0];
+        const r = triple[1];
+        if (q < minQ || (q === minQ && r < minR)) {
+            minQ = q;
+            minR = r;
+        }
+    }
+    if (!Number.isFinite(minQ)) {
+        return { q: 0, r: 0 };
+    }
+    return { q: minQ, r: minR };
 }
 
 export function polymatrixHexOccupiedSet(cells: PolymatrixHex): Set<string> {
@@ -116,8 +196,9 @@ export function polymatrixHexCellGeometries(
     cells: PolymatrixHex,
     cellSize: number,
     flat: boolean,
+    hexOffset: HexOffset = defaultHexOffset,
 ): PolymatrixHexCellGeometry[] {
-    const { grid } = polymatrixHexHoneycomb(cells, cellSize, flat);
+    const { grid } = polymatrixHexHoneycomb(cells, cellSize, flat, hexOffset);
     const out: PolymatrixHexCellGeometry[] = [];
     for (const [q, r] of cells) {
         const hex = grid.getHex({ q, r }) as Hex | undefined;
@@ -134,9 +215,11 @@ export function polymatrixHexLayoutBox(
     cells: PolymatrixHex,
     cellSize: number,
     flat: boolean,
+    hexOffset: HexOffset = defaultHexOffset,
+    strokePad: number = POLYHEX_ICON_STROKE_PAD,
 ): { minX: number; minY: number; width: number; height: number } {
-    const geoms = polymatrixHexCellGeometries(cells, cellSize, flat);
-    const pad = POLYHEX_ICON_STROKE_PAD;
+    const geoms = polymatrixHexCellGeometries(cells, cellSize, flat, hexOffset);
+    const pad = strokePad;
     if (geoms.length === 0) {
         return { minX: -pad, minY: -pad, width: cellSize + pad * 2, height: cellSize + pad * 2 };
     }
@@ -186,8 +269,9 @@ export function polymatrixHexExteriorSegments(
     cells: PolymatrixHex,
     cellSize: number,
     flat: boolean,
+    hexOffset: HexOffset = defaultHexOffset,
 ): { a: IPoint; b: IPoint }[] {
-    const geoms = polymatrixHexCellGeometries(cells, cellSize, flat);
+    const geoms = polymatrixHexCellGeometries(cells, cellSize, flat, hexOffset);
     const polygonMap = polygonMapFromGeometries(geoms);
     const exteriorAt = (q: number, r: number): number[] => polymatrixCellExteriorEdgeIndices(polygonMap, q, r);
     return polymatrixExteriorSegmentsFromPolygons(polygonMap, exteriorAt);
@@ -199,8 +283,9 @@ export function polymatrixHexChainedExteriorPaths(
     flat: boolean,
     minX: number,
     minY: number,
+    hexOffset: HexOffset = defaultHexOffset,
 ): string[] {
-    const segments = polymatrixHexExteriorSegments(cells, cellSize, flat);
+    const segments = polymatrixHexExteriorSegments(cells, cellSize, flat, hexOffset);
     return chainExteriorSegmentsToPathD(segments, minX, minY);
 }
 

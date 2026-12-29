@@ -126,6 +126,10 @@ On **`multicell` only**, `enter` / `exit` annotations with **multiple** `targets
 
 {% renderWidget "samples/niche-polyomino.json" %}
 
+On **`hex-of-hex`** boards, the **`polyomino` renderer** can place flat seamless polyhexes on the playfield the same way it places square polys on `squares*`: `pieces` is a **`Polypiece[]`** with `row` / `col` anchor and an inlined **`polymatrixHex`** `matrix` (full cell size; authored `scale` on stash icons does not shrink playfield clusters). **`renderer: "polyomino"`** is required. Isometric hex playfields still expand footprints to per-cell lintels instead.
+
+{% renderWidget "samples/niche-polyomino-hex-flat.json" %}
+
 On `hex-of-*` boards the **isometric** renderer uses the same `polyomino` staging contract as squares, but hex shapes use **`polymatrixHex`**: a flat list of axial triples `[q, r, desc]` (`desc` is a colour or `{ "fill", "glyph?" }`). Square stash/staging stays a row/column **`polymatrix`**. Icons draw through **honeycomb-grid** only; set render `options: ["hex-poly-flat"]` for flat-top polys (default is pointy). **`board: null`** inline glyphs work for hex polys without a style-only board hint. Staging offers cw/ccw/cancel only (60° steps; no flip). **Gameslib** supplies each oriented matrix and expands playfield placement to isometric lintels—the renderer does not rotate polyhexes. **Staging `tlmark`** is omitted when the matrix already declares per-cell `glyph` overlays.
 
 On **isometric** hex boards, only the **`polyomino` staging preview** (not **`pieces`** hand slots or legend polymatrix stash icons) applies **`board.projection`** and board view rotation to the existing flat honeycomb cluster so the thumbnail matches the playfield camera. Optional **`rotateWithBoard`** on the polyomino area (default `true`) controls preview content only.

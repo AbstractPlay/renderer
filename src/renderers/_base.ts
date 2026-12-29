@@ -40,7 +40,7 @@ import {
     renderUsesFlatHexPolys,
     type PolymatrixMatrix,
 } from "../common/polymatrixHex.js";
-import { polymatrixCellExteriorEdgeIndices } from "../common/polyhexGeometry.js";
+import { POLYHEX_ICON_STROKE_PAD, polymatrixCellExteriorEdgeIndices } from "../common/polyhexGeometry.js";
 import {
     applyFillSlotFillChannelOpacity,
     applySlotDefaults,
@@ -5883,23 +5883,33 @@ export abstract class RendererBase {
         }
     }
 
-    protected buildPolyHex(svg: Svg, matrix: PolymatrixHex, {divided = false, tlmark = false} = {}): void {
+    protected buildPolyHex(
+        svg: Svg,
+        matrix: PolymatrixHex,
+        opts: {
+            divided?: boolean;
+            tlmark?: boolean;
+            playfieldCellSize?: number;
+            hexOffset?: import("honeycomb-grid").HexOffset;
+            flat?: boolean;
+        } = {},
+    ): void {
+        const {
+            divided = false,
+            tlmark = false,
+            playfieldCellSize,
+            hexOffset,
+            flat: flatOpt,
+        } = opts;
         if (this.json === undefined || this.rootSvg === undefined) {
             throw new Error("Invalid JSON");
         }
-        let baseColour = this.options.colourContext.strokes;
-        const board = this.json.board;
-        if (
-            board !== null &&
-            board !== undefined &&
-            "strokeColour" in board &&
-            board.strokeColour !== undefined
-        ) {
-            baseColour = this.resolveColour(board.strokeColour) as string;
-        }
-        const flat = this.flatHexPolys();
-        const dim = this.cellsize;
-        const layoutBox = polymatrixHexLayoutBox(matrix, dim, flat);
+        const flat = flatOpt ?? this.flatHexPolys();
+        const dim = playfieldCellSize ?? this.cellsize;
+        const offset = hexOffset ?? -1;
+        const strokePad = playfieldCellSize !== undefined ? 0 : POLYHEX_ICON_STROKE_PAD;
+        const geoms = polymatrixHexCellGeometries(matrix, dim, flat, offset);
+        const layoutBox = polymatrixHexLayoutBox(matrix, dim, flat, offset, strokePad);
         const { minX, minY } = layoutBox;
         const edgeStroke = this.polymatrixEdgeStroke();
         const exteriorStrokeW = polymatrixHexExteriorStrokeWidth(
@@ -5909,10 +5919,37 @@ export abstract class RendererBase {
             edgeStroke.width,
         );
         const legend = this.json.legend;
-        const geoms = polymatrixHexCellGeometries(matrix, dim, flat);
         const polygonMap = new Map<string, IPoint[]>();
         for (const g of geoms) {
             polygonMap.set(`${g.q},${g.r}`, g.pts);
+        }
+
+        const hexRingPathD = (pts: IPoint[]): string => {
+            const parts = pts.map((p, i) => {
+                const x = p.x - minX;
+                const y = p.y - minY;
+                return i === 0 ? `M ${x},${y}` : `L ${x},${y}`;
+            });
+            parts.push("Z");
+            return parts.join(" ");
+        };
+
+        if (divided) {
+            const fillByColour = new Map<string, IPoint[][]>();
+            for (const { q, r, cell } of polymatrixHexOccupied(matrix, legend)) {
+                const geom = geoms.find((g) => g.q === q && g.r === r);
+                if (geom === undefined) {
+                    continue;
+                }
+                const colour = this.resolveColour(cell.fill) as string;
+                const bucket = fillByColour.get(colour) ?? [];
+                bucket.push(geom.pts);
+                fillByColour.set(colour, bucket);
+            }
+            for (const [colour, rings] of fillByColour) {
+                const d = rings.map((pts) => hexRingPathD(pts)).join(" ");
+                svg.path(d).fill(colour).stroke("none");
+            }
         }
 
         for (const { q, r, cell } of polymatrixHexOccupied(matrix, legend)) {
@@ -5921,11 +5958,10 @@ export abstract class RendererBase {
                 continue;
             }
             const colour = this.resolveColour(cell.fill) as string;
-            const borderColour = divided ? baseColour : colour;
-            const points = geom.pts.map((p) => `${p.x - minX},${p.y - minY}`).join(" ");
-            svg.polygon(points).fill({ color: colour }).stroke({ color: borderColour, width: divided ? 0 : 1 });
 
             if (!divided) {
+                const points = geom.pts.map((p) => `${p.x - minX},${p.y - minY}`).join(" ");
+                svg.polygon(points).fill({ color: colour }).stroke({ color: colour, width: 1 });
                 for (const edge of polymatrixCellExteriorEdgeIndices(polygonMap, q, r)) {
                     const c0 = geom.pts[edge]!;
                     const c1 = geom.pts[(edge + 1) % 6]!;
@@ -5946,7 +5982,7 @@ export abstract class RendererBase {
         }
 
         if (divided) {
-            const pathDs = polymatrixHexChainedExteriorPaths(matrix, dim, flat, minX, minY);
+            const pathDs = polymatrixHexChainedExteriorPaths(matrix, dim, flat, minX, minY, offset);
             for (const d of pathDs) {
                 svg.path(d)
                     .fill("none")

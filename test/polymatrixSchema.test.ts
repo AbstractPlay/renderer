@@ -20,6 +20,24 @@ describe("polymatrix schema", () => {
         expect(validate(rep)).to.equal(true);
     });
 
+    it("accepts polymatrixHex on Polypiece for polyomino hex boards", () => {
+        const rep: APRenderRep = {
+            renderer: "polyomino",
+            board: { style: "hex-of-hex", minWidth: 4, maxWidth: 6 },
+            pieces: [
+                {
+                    row: 2,
+                    col: 2,
+                    matrix: [
+                        [1, 0, 1],
+                        [0, 1, 1],
+                    ],
+                },
+            ],
+        };
+        expect(validate(rep)).to.equal(true, JSON.stringify(validate.errors));
+    });
+
     it("accepts axial polymatrixHex with fill and glyph", () => {
         const rep: APRenderRep = {
             renderer: "isometric",

@@ -1,15 +1,25 @@
 import { Svg, Box as SVGBox } from "@svgdotjs/svg.js";
 import { GridPoints, rectOfRects, IPoint, Poly } from "../grids/index.js";
-import { APRenderRep, type Polypiece } from "../schemas/schema.js";
+import { APRenderRep, type PolymatrixHex, type Polypiece } from "../schemas/schema.js";
 import { IRendererOptionsIn, RendererBase } from "./_base.js";
 import { usesInlineGlyphRender } from "../common/inlineGlyphBoard.js";
 import { usePieceAt } from "../common/plotting.js";
 import { renderPolyominoAreas } from "./polyominoAreas.js";
 import { x2uid } from "../common/glyph2uid.js";
-import { squares } from "../boards/index.js";
+import { hexOfHex, squares } from "../boards/index.js";
+import {
+    isPolymatrixHex,
+    isPolymatrixSquare,
+    polymatrixHexCellGeometries,
+    polymatrixHexLayoutBox,
+    polymatrixHexOriginCell,
+    polymatrixHexPlayfieldCellSize,
+    polymatrixHexPlayfieldFlat,
+} from "../common/polymatrixHex.js";
+import { polymatrixLattice } from "../common/polymatrix.js";
 
 /**
- * This renderer places polyomino pieces on a square grid.
+ * This renderer places polyomino pieces on a square or hex grid.
  * Pieces can overlap each other and be composed of multiple colours.
  *
  */
@@ -45,6 +55,7 @@ export class PolyominoRenderer extends RendererBase {
         if (! ("style" in this.json.board)) {
             throw new Error(`This 'board' schema cannot be handled by the '${ PolyominoRenderer.rendererName }' renderer.`);
         }
+        const boardLattice = polymatrixLattice(this.json.board.style);
         switch (this.json.board.style) {
             case "squares-beveled":
             case "squares-checkered":
@@ -54,14 +65,13 @@ export class PolyominoRenderer extends RendererBase {
                 gridPoints = rectOfRects({gridHeight: (this.json.board.height as number) + 1, gridWidth: (this.json.board.width as number) + 1, cellSize: this.cellsize});
                 gridPoints = gridPoints.map((row) => row.map((cell) => ({x: cell.x - (this.cellsize / 2), y: cell.y - (this.cellsize / 2)} as IPoint)));
                 break;
+            case "hex-of-hex":
+                ({ grid: gridPoints, boardFill } = hexOfHex(this));
+                break;
             default:
-                throw new Error(`The requested board style (${ this.json.board.style }) is not  supported by the multicell-square renderer.`);
+                throw new Error(`The requested board style (${ this.json.board.style }) is not  supported by the polyomino renderer.`);
         }
 
-        // let baseStroke = 1;
-        // if ( ("strokeWeight" in this.json.board) && (this.json.board.strokeWeight !== undefined) ) {
-        //     baseStroke = this.json.board.strokeWeight;
-        // }
         const cellsize = this.cellsize;
 
         // PIECES
@@ -78,25 +88,43 @@ export class PolyominoRenderer extends RendererBase {
 
             for (const piece of pieces) {
                 const uid = x2uid(piece);
-                // eslint-disable-next-line prefer-const
-                let {row, col, matrix} = piece;
-                const height = matrix.length;
-                let width = 0;
-                if (height > 0) {
-                    width = matrix[0].length;
-                }
-                const {x: tlx, y: tly} = gridPoints[row][col];
-                const realwidth = (width * cellsize);
-                const realheight = (height * cellsize);
+                const {row, col, matrix} = piece;
+                if (boardLattice === "hex") {
+                    if (!isPolymatrixHex(matrix)) {
+                        throw new Error("Hex boards require a polymatrixHex `matrix` on each Polypiece.");
+                    }
+                    this.placePolyhexOnBoard(
+                        group,
+                        piece,
+                        matrix,
+                        row,
+                        col,
+                        gridPoints,
+                        this.json.board.style,
+                        uid,
+                    );
+                } else {
+                    if (!isPolymatrixSquare(matrix)) {
+                        throw new Error("Square boards require a square polymatrix `matrix` on each Polypiece.");
+                    }
+                    const height = matrix.length;
+                    let width = 0;
+                    if (height > 0) {
+                        width = matrix[0].length;
+                    }
+                    const {x: tlx, y: tly} = gridPoints[row][col];
+                    const realwidth = (width * cellsize);
+                    const realheight = (height * cellsize);
 
-                // create nested SVG of the piece, with border
-                const nested = this.rootSvg.defs().nested().id(`aprender-polyomino-${uid}`).viewbox(0, 0, realwidth, realheight);
-                this.buildPoly(nested, matrix);
+                    // create nested SVG of the piece, with border
+                    const nested = this.rootSvg.defs().nested().id(`aprender-polyomino-${uid}`).viewbox(0, 0, realwidth, realheight);
+                    this.buildPoly(nested, matrix);
 
-                // place it on the overall board
-                const use = group.use(nested).width(realwidth).height(realheight).move(tlx, tly);
-                if ( (piece.id !== undefined) && (this.options.boardClick !== undefined) ) {
-                    use.click((e : Event) => {this.options.boardClick!(row, col, piece.id!); e.stopPropagation(); });
+                    // place it on the overall board
+                    const use = group.use(nested).width(realwidth).height(realheight).move(tlx, tly);
+                    if ( (piece.id !== undefined) && (this.options.boardClick !== undefined) ) {
+                        use.click((e : Event) => {this.options.boardClick!(row, col, piece.id!); e.stopPropagation(); });
+                    }
                 }
             }
         }
@@ -126,6 +154,45 @@ export class PolyominoRenderer extends RendererBase {
 
         if (!backfilled) {
             this.backFill(boardFill);
+        }
+    }
+
+    private placePolyhexOnBoard(
+        group: import("@svgdotjs/svg.js").G,
+        piece: Polypiece,
+        matrix: PolymatrixHex,
+        row: number,
+        col: number,
+        gridPoints: GridPoints,
+        boardStyle: string,
+        uid: string,
+    ): void {
+        const flat = polymatrixHexPlayfieldFlat(boardStyle, this.json?.options);
+        const playfieldCellSize = polymatrixHexPlayfieldCellSize(boardStyle, this.cellsize);
+        const layout = polymatrixHexLayoutBox(matrix, playfieldCellSize, flat, -1, 0);
+        const { minX, minY, width, height } = layout;
+        const nested = this.rootSvg!.defs().nested().id(`aprender-polyomino-${uid}`).viewbox(0, 0, width, height);
+        this.buildPolyHex(nested, matrix, {
+            divided: true,
+            playfieldCellSize,
+            flat,
+        });
+
+        const anchor = gridPoints[row]?.[col];
+        if (anchor === undefined) {
+            throw new Error(`Polypiece anchor (${row}, ${col}) is outside the board grid.`);
+        }
+
+        const origin = polymatrixHexOriginCell(matrix);
+        const latticeGeoms = polymatrixHexCellGeometries(matrix, playfieldCellSize, flat, -1);
+        const originGeom = latticeGeoms.find((g) => g.q === origin.q && g.r === origin.r);
+        const localOx = originGeom !== undefined ? originGeom.cx - minX : width / 2;
+        const localOy = originGeom !== undefined ? originGeom.cy - minY : height / 2;
+        const tx = anchor.x - localOx;
+        const ty = anchor.y - localOy;
+        const use = group.use(nested).width(width).height(height).move(tx, ty);
+        if ( (piece.id !== undefined) && (this.options.boardClick !== undefined) ) {
+            use.click((e: Event) => { this.options.boardClick!(row, col, piece.id!); e.stopPropagation(); });
         }
     }
 

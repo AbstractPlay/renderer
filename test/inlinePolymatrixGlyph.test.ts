@@ -48,8 +48,8 @@ describe("inline polymatrix glyph (board: null)", () => {
         render(json, { target: draw, staticAnimations: true });
         const piece = draw.findOne("#A3");
         expect(piece).to.not.equal(null);
-        expect(piece!.find("polygon").length).to.equal(3);
-        expect(piece!.find("path").length).to.equal(1);
+        expect(piece!.find("polygon").length).to.equal(0);
+        expect(piece!.find("path").length).to.equal(2);
         expect(draw.findOne("#board")).to.equal(null);
     });
 
@@ -58,7 +58,7 @@ describe("inline polymatrix glyph (board: null)", () => {
             target: makeDraw(),
             staticAnimations: true,
         });
-        expect(svg).to.include("polygon");
+        expect(svg).to.include("<path");
         expect(svg).to.not.include("<rect");
     });
 
@@ -68,6 +68,6 @@ describe("inline polymatrix glyph (board: null)", () => {
             target: makeDraw(),
             staticAnimations: true,
         });
-        expect(svg).to.include("polygon");
+        expect(svg).to.include("<path");
     });
 });

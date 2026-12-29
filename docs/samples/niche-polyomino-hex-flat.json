@@ -1,0 +1,53 @@
+{
+  "renderer": "polyomino",
+  "board": {
+    "style": "hex-of-hex",
+    "minWidth": 4,
+    "maxWidth": 6
+  },
+  "legend": {
+    "DOT": {
+      "name": "circle",
+      "paint": { "fill": "#111" },
+      "scale": 0.35
+    },
+    "T3": [
+      [0, 0, { "fill": 1, "glyph": "DOT" }],
+      [1, 0, { "fill": 1 }],
+      [0, 1, { "fill": 2 }]
+    ],
+    "SPACER": {
+      "name": "piece-square-borderless",
+      "paint": { "fill": "_context_background" }
+    }
+  },
+  "pieces": [
+    {
+      "row": 2,
+      "col": 2,
+      "matrix": [
+        [0, 0, { "fill": 1, "glyph": "DOT" }],
+        [1, 0, { "fill": 1 }],
+        [0, 1, { "fill": 2 }]
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "type": "polyomino",
+      "label": "Staging",
+      "lattice": "hex",
+      "matrix": [
+        [0, 0, { "fill": 1, "glyph": "DOT" }],
+        [1, 0, { "fill": 1 }],
+        [0, 1, { "fill": 2 }]
+      ]
+    },
+    {
+      "type": "pieces",
+      "label": "Shapes",
+      "width": 3,
+      "pieces": ["T3", "SPACER", "SPACER"]
+    }
+  ]
+}

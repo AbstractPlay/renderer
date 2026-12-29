@@ -91,7 +91,7 @@ describe("buildPolyHex (axial)", () => {
         render(json, { target: draw, staticAnimations: true });
         const piece = draw.findOne("#T");
         expect(piece).to.not.equal(null);
-        expect(piece!.find("polygon").length).to.equal(3);
-        expect(piece!.find("path").length).to.equal(1);
+        expect(piece!.find("polygon").length).to.equal(0);
+        expect(piece!.find("path").length).to.equal(2);
     });
 });

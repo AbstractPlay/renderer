@@ -1872,14 +1872,17 @@ export interface Polypiece {
    */
   id?: string;
   /**
-   * The column of the top-left corner of the matrix (the column closest to 0).
+   * On square boards, the column of the top-left corner of the matrix (closest column to 0). On hex boards, the board column of the polymatrixHex origin cell (minimum axial `q` and `r`, usually `[0,0,desc]` when normalized).
    */
   col: number;
   /**
-   * The row of the top-left corner of the matrix (the closest row to 0).
+   * On square boards, the row of the top-left corner of the matrix (closest row to 0). On hex boards, the board row of the polymatrixHex origin cell.
    */
   row: number;
-  matrix: Polymatrix;
+  /**
+   * Square row/column polymatrix or axial hex polymatrix. Lattice must match the board (`squares*` vs hex boards).
+   */
+  matrix: Polymatrix | PolymatrixHex;
   /**
    * Determines the order of overlap. Higher z values will overlap lower ones. Objects with equal z values will be rendered in the order of declaration (later objects will overlap earlier ones).
    */

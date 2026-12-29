@@ -10,14 +10,24 @@ const samePoint = (a: IPoint, b: IPoint): boolean => pointKey(a) === pointKey(b)
 export type ExteriorSegment = { a: IPoint; b: IPoint };
 
 /** Edge index on polygon `a` that is shared with polygon `b` (unset if none). */
-export function polyhexSharedEdgeOnA(a: IPoint[], b: IPoint[]): number | undefined {
+export function polyhexSharedEdgeOnA(
+    a: IPoint[],
+    b: IPoint[],
+    epsilon: number = 0,
+): number | undefined {
+    const close = (p: IPoint, q: IPoint): boolean => {
+        if (epsilon <= 0) {
+            return samePoint(p, q);
+        }
+        return Math.hypot(p.x - q.x, p.y - q.y) <= epsilon;
+    };
     for (let i = 0; i < 6; i++) {
         const e1a = a[i]!;
         const e1b = a[(i + 1) % 6]!;
         for (let j = 0; j < 6; j++) {
             const e2a = b[j]!;
             const e2b = b[(j + 1) % 6]!;
-            if (samePoint(e1a, e2b) && samePoint(e1b, e2a)) {
+            if (close(e1a, e2b) && close(e1b, e2a)) {
                 return i;
             }
         }
@@ -92,6 +102,7 @@ export function polymatrixCellExteriorEdgeIndices(
     polygonsByCell: Map<string, IPoint[]>,
     x: number,
     y: number,
+    edgeEpsilon: number = 0,
 ): number[] {
     const self = polygonsByCell.get(`${x},${y}`);
     if (self === undefined) {
@@ -104,7 +115,7 @@ export function polymatrixCellExteriorEdgeIndices(
             if (key === `${x},${y}`) {
                 continue;
             }
-            if (polyhexSharedEdgeOnA(self, poly) === edge) {
+            if (polyhexSharedEdgeOnA(self, poly, edgeEpsilon) === edge) {
                 internal = true;
                 break;
             }
