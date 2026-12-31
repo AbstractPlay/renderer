@@ -1215,7 +1215,7 @@ registerHemisphereDiscToken("piece-tb", slotPieceTB, "tb", buildPieceHemisphereD
 
 registerDiscToken("piece-thick", (canvas: SVGContainer) => {
     const group = canvas.symbol();
-    const border = 12.5;
+    const border = 15;
     group.circle(sheet.cellsize)
         .attr("data-slot-fill", "fill")
         .attr("data-slot-stroke", "border")
